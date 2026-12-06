@@ -8,6 +8,7 @@ from dataclasses import replace
 import aiohttp
 
 from .client import SteamClient
+from .metadata_manager import MetadataManager
 from .models import (
     ConnectionState,
     SteamState,
@@ -23,8 +24,10 @@ EXTENDED_BACKOFF = frozenset({6, 34, 50, 84})
 
 
 class SteamConnectionManager:
-    def __init__(self, refresh_token):
+    def __init__(self, refresh_token, refresh_interval=30):
         self._refresh_token = refresh_token
+        self.metadata = MetadataManager(refresh_interval)
+        self._client = None
         self._state = SteamState()
         self._listeners = set()
         self._task = None
@@ -64,11 +67,16 @@ class SteamConnectionManager:
                 )
 
     def _set_connection(self, connection):
+        if connection != ConnectionState.CONNECTED:
+            self.metadata.disconnect()
+
         self._publish(
             replace(self._state, connection=connection)
         )
 
     def _on_gameplay_state(self, app_id, playing_blocked):
+        self.metadata.set_game(self._client, app_id)
+
         if self._connected_at is None:
             self._connected_at = time.monotonic()
 
@@ -100,6 +108,7 @@ class SteamConnectionManager:
         self._set_connection(
             ConnectionState.DISCONNECTED
         )
+        await self.metadata.stop()
 
     async def _run(self):
         delay = 1.0
@@ -117,6 +126,7 @@ class SteamConnectionManager:
                     on_state=self._on_gameplay_state,
                 )
 
+                self._client = client
                 minimum_delay = 0.0
 
                 try:

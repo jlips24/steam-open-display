@@ -115,3 +115,58 @@ message CAuthentication_PollAuthSessionStatus_Response {
     optional string new_guard_data = 7;
     optional string agreement_session_url = 8;
 }
+
+message CPlayer_GetOwnedGames_Request {
+    optional uint64 steamid = 1;
+    optional bool include_appinfo = 2;
+    optional bool include_played_free_games = 3;
+    repeated uint32 appids_filter = 4;
+    optional bool include_free_sub = 5;
+    optional bool skip_unvetted_apps = 6 [default = true];
+    optional string language = 7;
+    optional bool include_extended_appinfo = 8;
+}
+
+message CPlayer_GetOwnedGames_Response {
+    message Game {
+        optional int32 appid = 1;
+        optional string name = 2;
+        optional int32 playtime_2weeks = 3;
+        optional int32 playtime_forever = 4;
+        optional string img_icon_url = 5;
+        optional bool has_community_visible_stats = 7;
+        optional int32 playtime_windows_forever = 8;
+        optional int32 playtime_mac_forever = 9;
+        optional int32 playtime_linux_forever = 10;
+        optional uint32 rtime_last_played = 11;
+        optional string capsule_filename = 12;
+        optional string sort_as = 13;
+        optional bool has_workshop = 14;
+        optional bool has_market = 15;
+        optional bool has_dlc = 16;
+        optional bool has_leaderboards = 17;
+        repeated uint32 content_descriptorids = 18;
+    }
+
+    optional uint32 game_count = 1;
+    repeated Game games = 2;
+}
+
+message CPlayer_GetAchievementsProgress_Request {
+    optional uint64 steamid = 1;
+    optional string language = 2;
+    repeated uint32 appids = 3;
+}
+
+message CPlayer_GetAchievementsProgress_Response {
+    message AchievementProgress {
+        optional uint32 appid = 1;
+        optional uint32 unlocked = 2;
+        optional uint32 total = 3;
+        optional float percentage = 4;
+        optional bool all_unlocked = 5;
+        optional uint32 cache_time = 6;
+    }
+
+    repeated AchievementProgress achievement_progress = 1;
+}

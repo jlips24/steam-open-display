@@ -69,3 +69,5 @@ native-session/
 *.tar
 *.tgz
 *.bak
+
+/steam-metadata-native/

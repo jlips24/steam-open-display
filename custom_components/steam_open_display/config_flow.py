@@ -11,7 +11,10 @@ from homeassistant.config_entries import (
     SOURCE_REAUTH,
     ConfigFlow,
     ConfigFlowResult,
+    ConfigEntry,
+    OptionsFlowWithReload,
 )
+from homeassistant.core import callback
 from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import (
     async_get_clientsession,
@@ -21,6 +24,9 @@ from .const import (
     DOMAIN,
     CONF_REFRESH_TOKEN,
     CONF_STEAM_ID,
+    CONF_ACHIEVEMENT_REFRESH_INTERVAL,
+    DEFAULT_ACHIEVEMENT_REFRESH_INTERVAL,
+    ACHIEVEMENT_REFRESH_INTERVALS,
 )
 from .steam.auth import (
     AuthenticationError,
@@ -45,6 +51,13 @@ class SteamOpenDisplayConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle Steam Open Display setup."""
 
     VERSION = 1
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(
+        config_entry: ConfigEntry,
+    ) -> OptionsFlowWithReload:
+        return SteamOpenDisplayOptionsFlow()
 
     def __init__(self):
         self._auth = None
@@ -196,3 +209,63 @@ class SteamOpenDisplayConfigFlow(ConfigFlow, domain=DOMAIN):
             )
 
         return await self._async_begin_qr()
+
+
+class SteamOpenDisplayOptionsFlow(OptionsFlowWithReload):
+    """Configure Steam Open Display options."""
+
+    async def async_step_init(
+        self,
+        user_input: dict[str, Any] | None = None,
+    ) -> ConfigFlowResult:
+        errors = {}
+
+        if user_input is not None:
+            try:
+                interval = int(
+                    user_input[CONF_ACHIEVEMENT_REFRESH_INTERVAL]
+                )
+
+                if interval not in ACHIEVEMENT_REFRESH_INTERVALS:
+                    raise ValueError("Invalid interval")
+
+            except (ValueError, TypeError, KeyError):
+                errors[CONF_ACHIEVEMENT_REFRESH_INTERVAL] = (
+                    "invalid_refresh_interval"
+                )
+
+            else:
+                return self.async_create_entry(
+                    title="",
+                    data={
+                        **self.config_entry.options,
+                        CONF_ACHIEVEMENT_REFRESH_INTERVAL: interval,
+                    },
+                )
+
+        current = self.config_entry.options.get(
+            CONF_ACHIEVEMENT_REFRESH_INTERVAL,
+            DEFAULT_ACHIEVEMENT_REFRESH_INTERVAL,
+        )
+
+        return self.async_show_form(
+            step_id="init",
+            data_schema=probatio.Schema(
+                {
+                    probatio.Required(
+                        CONF_ACHIEVEMENT_REFRESH_INTERVAL,
+                        default=str(current),
+                    ): selector.SelectSelector(
+                        config=selector.SelectSelectorConfig(
+                            options=[
+                                str(value)
+                                for value in ACHIEVEMENT_REFRESH_INTERVALS
+                            ],
+                            translation_key="achievement_refresh_interval",
+                            mode=selector.SelectSelectorMode.DROPDOWN,
+                        )
+                    )
+                }
+            ),
+            errors=errors,
+        )

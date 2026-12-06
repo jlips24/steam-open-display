@@ -8,6 +8,7 @@ import aiohttp
 from . import steam_pb2 as pb
 
 from .models import SteamAuthenticationError
+from .unified import UnifiedDispatcher
 
 from .protocol import (
     EMsg,
@@ -55,6 +56,7 @@ class SteamClient:
 
         self.playing_app = None
         self.playing_blocked = None
+        self.unified = UnifiedDispatcher(self)
 
     async def discover_servers(self, session):
         async with session.get(
@@ -121,6 +123,9 @@ class SteamClient:
             log("Heartbeat sent")
 
     async def handle_message(self, emsg, header, body):
+        if self.unified.handle_response(emsg, header, body):
+            return
+
         if emsg == EMsg.CLIENT_LOGON_RESPONSE:
             response = pb.CMsgClientLogonResponse.FromString(body)
 
@@ -278,4 +283,5 @@ class SteamClient:
             finally:
                 await self.ws.close()
                 self.authenticated = False
+                self.unified.disconnect()
                 self.task_group = None

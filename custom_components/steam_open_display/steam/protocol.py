@@ -10,6 +10,11 @@ PROTOCOL_VERSION = 65580
 
 class EMsg(IntEnum):
     MULTI = 1
+    SERVICE_METHOD = 146
+    SERVICE_METHOD_RESPONSE = 147
+    SERVICE_METHOD_CALL_FROM_CLIENT = 151
+    SERVICE_METHOD_SEND_TO_CLIENT = 152
+    CLIENT_STATS_UPDATED = 5467
     CLIENT_HEARTBEAT = 703
     CLIENT_LOGON_RESPONSE = 751
     CLIENT_LOGGED_OFF = 757
@@ -18,7 +23,16 @@ class EMsg(IntEnum):
     CLIENT_HELLO = 9805
 
 
-def encode_message(emsg, body, steam_id=0, session_id=0):
+def encode_message(
+    emsg,
+    body,
+    steam_id=0,
+    session_id=0,
+    *,
+    jobid_source=None,
+    jobid_target=None,
+    target_job_name=None,
+):
     header = pb.CMsgProtoBufHeader()
 
     if steam_id:
@@ -26,6 +40,15 @@ def encode_message(emsg, body, steam_id=0, session_id=0):
 
     if session_id:
         header.session_id = session_id
+
+    if jobid_source is not None:
+        header.jobid_source = jobid_source
+
+    if jobid_target is not None:
+        header.jobid_target = jobid_target
+
+    if target_job_name is not None:
+        header.target_job_name = target_job_name
 
     header_data = header.SerializeToString()
     body_data = body.SerializeToString()

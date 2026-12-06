@@ -4,7 +4,11 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, callback
 
-from .const import CONF_REFRESH_TOKEN
+from .const import (
+    CONF_REFRESH_TOKEN,
+    CONF_ACHIEVEMENT_REFRESH_INTERVAL,
+    DEFAULT_ACHIEVEMENT_REFRESH_INTERVAL,
+)
 from .steam.manager import SteamConnectionManager
 from .steam.models import ConnectionState, SteamState
 
@@ -22,7 +26,11 @@ async def async_setup_entry(
     entry: SteamConfigEntry,
 ) -> bool:
     manager = SteamConnectionManager(
-        entry.data[CONF_REFRESH_TOKEN]
+        entry.data[CONF_REFRESH_TOKEN],
+        refresh_interval=entry.options.get(
+            CONF_ACHIEVEMENT_REFRESH_INTERVAL,
+            DEFAULT_ACHIEVEMENT_REFRESH_INTERVAL,
+        ),
     )
 
     entry.runtime_data = manager

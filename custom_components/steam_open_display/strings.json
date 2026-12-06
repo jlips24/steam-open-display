@@ -38,11 +38,50 @@
           "disconnected": "Disconnected",
           "authentication_required": "Authentication required"
         }
+      },
+      "current_game": {
+        "name": "Current game"
+      },
+      "achievements_unlocked": {
+        "name": "Achievements unlocked"
+      },
+      "achievements_total": {
+        "name": "Achievements total"
       }
     },
     "binary_sensor": {
       "gaming": {
         "name": "Gaming"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Steam Open Display settings",
+        "description": "Achievement progress is refreshed only while playing a Steam game.",
+        "data": {
+          "achievement_refresh_interval": "Achievement refresh interval"
+        },
+        "data_description": {
+          "achievement_refresh_interval": "How often to refresh achievement counts. Disabling periodic refresh still retrieves achievements when a game starts."
+        }
+      }
+    },
+    "error": {
+      "invalid_refresh_interval": "Select a valid refresh interval."
+    }
+  },
+  "selector": {
+    "achievement_refresh_interval": {
+      "options": {
+        "0": "Disabled",
+        "15": "15 seconds",
+        "30": "30 seconds",
+        "60": "1 minute",
+        "120": "2 minutes",
+        "300": "5 minutes",
+        "600": "10 minutes"
       }
     }
   }
