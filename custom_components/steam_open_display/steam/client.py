@@ -2,7 +2,7 @@ import asyncio
 import base64
 import json
 import time
-from datetime import datetime
+import logging
 
 import aiohttp
 from . import steam_pb2 as pb
@@ -22,9 +22,11 @@ DIRECTORY_URL = (
 )
 
 
+_LOGGER = logging.getLogger(__name__)
+
+
 def log(message):
-    timestamp = datetime.now().isoformat(timespec="milliseconds")
-    print(f"[{timestamp}] {message}", flush=True)
+    _LOGGER.debug("%s", message)
 
 
 def get_steam_id(token):
