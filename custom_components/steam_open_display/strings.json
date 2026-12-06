@@ -1,0 +1,49 @@
+{
+  "config": {
+    "step": {
+      "scan": {
+        "title": "Connect your Steam account",
+        "description": "Open the Steam mobile app, select Steam Guard, scan the QR code, and approve the sign-in. Select Submit after approving.",
+        "data": {
+          "qr_code": "Steam sign-in QR code"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Reconnect your Steam account",
+        "description": "Your Steam session needs to be renewed. Select Submit to generate a new sign-in QR code."
+      }
+    },
+    "error": {
+      "approval_pending": "Steam has not approved the sign-in yet. Approve it in the mobile app and submit again.",
+      "qr_expired": "The QR code expired. Scan the new QR code.",
+      "authentication_failed": "Authentication failed. Please scan the new QR code."
+    },
+    "abort": {
+      "cannot_connect": "Unable to connect to Steam.",
+      "already_configured": "This Steam account is already configured.",
+      "wrong_account": "Please sign in using the original Steam account.",
+      "reauth_successful": "Steam authentication was successfully renewed."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "app_id": {
+        "name": "Current game App ID"
+      },
+      "connection": {
+        "name": "Connection status",
+        "state": {
+          "connecting": "Connecting",
+          "connected": "Connected",
+          "disconnected": "Disconnected",
+          "authentication_required": "Authentication required"
+        }
+      }
+    },
+    "binary_sensor": {
+      "gaming": {
+        "name": "Gaming"
+      }
+    }
+  }
+}

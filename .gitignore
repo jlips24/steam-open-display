@@ -1,0 +1,25 @@
+# Development prototypes
+/steam-presence-native/
+/steam-presence-python-test/
+/steam-presence-test/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Credentials
+.env
+.env.*
+*refresh-token*
+*.pem
+/session/
+/native-session/
+
+# macOS
+.DS_Store
+
+# Build artifacts
+*.tar.gz
+*.zip

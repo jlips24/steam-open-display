@@ -1,0 +1,14 @@
+{
+  "domain": "steam_open_display",
+  "name": "Steam Open Display",
+  "codeowners": [
+    "@jlips24"
+  ],
+  "config_flow": true,
+  "integration_type": "service",
+  "iot_class": "cloud_push",
+  "requirements": [],
+  "version": "0.1.0",
+  "documentation": "https://github.com/jlips24/steam-open-display",
+  "issue_tracker": "https://github.com/jlips24/steam-open-display/issues"
+}
