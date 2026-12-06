@@ -23,3 +23,49 @@ venv/
 # Build artifacts
 *.tar.gz
 *.zip
+
+# Home Assistant runtime data
+.storage/
+secrets.yaml
+.homeassistant/
+
+# Credentials and authentication
+credentials.json
+token.json
+tokens.json
+id_rsa
+id_ed25519
+*.key
+*.p12
+*.pfx
+session/
+native-session/
+
+# Logs and volume exports
+*.log
+*.tar
+*.tgz
+*.bak
+
+# Home Assistant runtime data
+.storage/
+secrets.yaml
+.homeassistant/
+
+# Credentials and authentication
+credentials.json
+token.json
+tokens.json
+id_rsa
+id_ed25519
+*.key
+*.p12
+*.pfx
+session/
+native-session/
+
+# Logs and volume exports
+*.log
+*.tar
+*.tgz
+*.bak
