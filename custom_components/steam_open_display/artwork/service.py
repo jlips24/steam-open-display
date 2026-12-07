@@ -10,6 +10,8 @@ from .renderer import prepare_background, render_artwork
 from .selection import select_artwork
 from .settings import ArtworkSettings
 from .steamgriddb import SteamGridDBClient
+from .steam_cdn import SteamCDNClient
+from .provider import ArtworkProvider
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -21,7 +23,7 @@ class ArtworkService:
 
     def __init__(
         self,
-        client: SteamGridDBClient,
+        client: SteamGridDBClient | SteamCDNClient,
         executor: Executor,
     ):
         self._client = client
@@ -57,6 +59,41 @@ class ArtworkService:
 
             _LOGGER.debug(
                 "Reusing artwork assets for App ID %s",
+                app_id,
+            )
+
+        elif settings.provider == ArtworkProvider.STEAM:
+            selection = await self._client.get_artwork(
+                app_id,
+                logo_enabled=settings.selection.logo_enabled,
+            )
+
+            original = (
+                selection.background.data
+                if selection.background is not None
+                else None
+            )
+
+            background_id = (
+                selection.background.id
+                if selection.background is not None
+                else None
+            )
+
+            logo = (
+                selection.logo.data
+                if selection.logo is not None
+                else None
+            )
+
+            logo_id = (
+                selection.logo.id
+                if selection.logo is not None
+                else None
+            )
+
+            _LOGGER.debug(
+                "Retrieved original Steam artwork for App ID %s",
                 app_id,
             )
 

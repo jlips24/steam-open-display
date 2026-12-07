@@ -14,6 +14,7 @@ from .profiles import (
     get_palette,
 )
 from .renderer import DiffusionSettings
+from .provider import ArtworkProvider
 from .selection import SelectionSettings
 from .settings import ArtworkSettings
 from .steamgriddb import ArtworkFormat, ContentFilters
@@ -91,6 +92,10 @@ def parse_artwork_options(
         C.CONF_ARTWORK_ENABLED,
     )
 
+    provider = ArtworkProvider(
+        values[C.CONF_ARTWORK_PROVIDER]
+    )
+
     api_key = values[C.CONF_STEAMGRIDDB_API_KEY]
 
     if not isinstance(api_key, str):
@@ -98,7 +103,11 @@ def parse_artwork_options(
 
     api_key = api_key.strip()
 
-    if enabled and not api_key:
+    if (
+        enabled
+        and provider == ArtworkProvider.STEAMGRIDDB
+        and not api_key
+    ):
         raise ValueError("SteamGridDB API key required")
 
     width = _integer(
@@ -245,6 +254,7 @@ def parse_artwork_options(
         api_key=api_key,
         color_profile=profile,
         settings=ArtworkSettings(
+            provider=provider,
             selection=selection,
             render=render,
             diffusion=diffusion,

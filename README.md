@@ -4,6 +4,63 @@ A native Home Assistant custom integration for real-time Steam gameplay
 detection, achievement tracking, and customizable game artwork generation
 for e-paper displays, dashboards, and other Home Assistant automations.
 
+## New in v0.3.0-beta.2
+
+### Steam Original Assets
+
+Steam Open Display now supports two artwork providers:
+
+| Provider | Backgrounds | Logos | API key |
+| --- | --- | --- | --- |
+| Steam Original Assets | Original Steam library heroes | Original Steam logos | Not required |
+| SteamGridDB | Community artwork | Community logos | Required |
+
+To select a provider, open the integration's configuration
+options and choose **Artwork source**.
+
+Steam Original Assets retrieves original library artwork
+directly from Steam's public CDN. Backgrounds and logos are
+retrieved separately, allowing independent cropping, logo
+positioning, and sizing.
+
+Both providers support:
+
+- Custom output resolution and color profiles.
+- Brightness, contrast, and saturation adjustments.
+- Controlled background diffusion.
+- Configurable logo placement, sizing, and shadows.
+- Achievement progress overlays.
+- Persistent artwork caching.
+- Image entities and local media publication.
+
+Existing installations retain SteamGridDB as their provider.
+Switching providers preserves SteamGridDB preferences and
+automatically invalidates incompatible artwork caches.
+
+SteamGridDB-specific artwork orientation, style, and content
+filters are hidden when using Steam Original Assets.
+
+### Credential handling
+
+Steam Original Assets does not require an API key.
+Previously saved SteamGridDB API keys are retained when
+switching providers and are no longer populated into the
+configuration form. Leave the credential field blank to
+retain a previously saved key.
+
+Steam CDN requests do not include Steam authentication
+tokens or SteamGridDB credentials.
+
+### Known limitations
+
+- Original Steam artwork availability depends on the game.
+- Games requiring newer hash-based CDN asset paths may not
+  be supported yet.
+- Missing original artwork does not automatically fall back
+  to SteamGridDB.
+- SteamGridDB content filters do not apply to original
+  publisher artwork.
+
 ## Features
 
 ### Steam connectivity

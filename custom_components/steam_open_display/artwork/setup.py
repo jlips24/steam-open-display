@@ -13,6 +13,8 @@ from .config import parse_artwork_options
 from .manager import ArtworkManager
 from .service import ArtworkService
 from .steamgriddb import SteamGridDBClient
+from .steam_cdn import SteamCDNClient
+from .provider import ArtworkProvider
 from .storage import resolve_storage
 
 
@@ -35,12 +37,13 @@ def configure_artwork(
         entry.entry_id,
     )
 
-    session = async_get_clientsession(hass)
-
-    client = SteamGridDBClient(
-        session,
-        config.api_key,
-    )
+    if config.settings.provider == ArtworkProvider.STEAM:
+        client = SteamCDNClient()
+    else:
+        client = SteamGridDBClient(
+            async_get_clientsession(hass),
+            config.api_key,
+        )
 
     service = ArtworkService(
         client,

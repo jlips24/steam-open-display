@@ -8,6 +8,7 @@ from dataclasses import asdict, dataclass
 from .achievements import AchievementSettings
 from .composition import RenderSettings
 from .renderer import DiffusionSettings
+from .provider import ArtworkProvider
 from .selection import SelectionSettings, resolve_format
 
 
@@ -37,10 +38,20 @@ class ArtworkSettings:
     render: RenderSettings = RenderSettings()
     diffusion: DiffusionSettings = DiffusionSettings()
     achievements: AchievementSettings = AchievementSettings()
+    provider: ArtworkProvider = ArtworkProvider.STEAMGRIDDB
 
     def selection_key(self, app_id: int) -> str:
         """Identify the requested artwork selection."""
 
+        if self.provider == ArtworkProvider.STEAM:
+            return _key({
+                "version": SELECTION_VERSION,
+                "provider": self.provider.value,
+                "app_id": app_id,
+                "logo_enabled": self.selection.logo_enabled,
+            })
+
+        # Preserve existing SteamGridDB cache identities.
         selection = asdict(self.selection)
 
         selection["artwork_format"] = resolve_format(

@@ -21,6 +21,7 @@ from .artwork.config import (
 )
 from .artwork.composition import LogoPosition
 from .artwork.profiles import ColorProfile
+from .artwork.provider import ArtworkProvider
 from .artwork.steamgriddb import ArtworkFormat
 from .artwork.validation import validate_credentials
 
@@ -143,22 +144,102 @@ class SteamOpenDisplayOptionsFlow(OptionsFlowWithReload):
         return self.async_show_menu(
             step_id="init",
             menu_options=[
-                "steamgriddb",
+                "provider",
                 "output",
                 "artwork",
                 "achievements",
             ],
         )
 
-    async def async_step_steamgriddb(
+    async def async_step_provider(
         self,
         user_input=None,
     ) -> ConfigFlowResult:
+        """Select the artwork provider."""
+
         values = self._values
         errors = {}
 
         if user_input is not None:
             updates = dict(user_input)
+
+            provider = updates.get(
+                C.CONF_ARTWORK_PROVIDER
+            )
+
+            enabled = updates.get(
+                C.CONF_ARTWORK_ENABLED,
+                False,
+            )
+
+            if provider not in (
+                ArtworkProvider.STEAM.value,
+                ArtworkProvider.STEAMGRIDDB.value,
+            ):
+                errors["base"] = "invalid_settings"
+
+            elif (
+                enabled
+                and provider == ArtworkProvider.STEAMGRIDDB
+            ):
+                self._provider_updates = updates
+
+                return await self.async_step_steamgriddb()
+
+            else:
+                try:
+                    self._validate(updates)
+                except (ValueError, TypeError, KeyError):
+                    errors["base"] = "invalid_settings"
+                else:
+                    return self._save(updates)
+
+            values = {**values, **updates}
+
+        return self._show(
+            "provider",
+            [
+                self._boolean(
+                    C.CONF_ARTWORK_ENABLED,
+                    values,
+                ),
+                self._select(
+                    C.CONF_ARTWORK_PROVIDER,
+                    values,
+                    [
+                        item.value
+                        for item in ArtworkProvider
+                    ],
+                ),
+            ],
+            errors,
+        )
+
+    async def async_step_steamgriddb(
+        self,
+        user_input=None,
+    ) -> ConfigFlowResult:
+        """Configure SteamGridDB credentials."""
+
+        values = self._values
+        errors = {}
+
+        pending = getattr(
+            self,
+            "_provider_updates",
+            {
+                C.CONF_ARTWORK_PROVIDER:
+                    ArtworkProvider.STEAMGRIDDB.value,
+                C.CONF_ARTWORK_ENABLED:
+                    values[C.CONF_ARTWORK_ENABLED],
+            },
+        )
+
+        if user_input is not None:
+            updates = {
+                **pending,
+                **user_input,
+            }
 
             key = updates.get(
                 C.CONF_STEAMGRIDDB_API_KEY,
@@ -168,14 +249,14 @@ class SteamOpenDisplayOptionsFlow(OptionsFlowWithReload):
             if isinstance(key, str):
                 key = key.strip()
 
+            # An empty field retains the stored key.
+            # Never send the existing secret to the frontend.
+            if not key:
+                key = values[C.CONF_STEAMGRIDDB_API_KEY]
+
             updates[C.CONF_STEAMGRIDDB_API_KEY] = key
 
-            enabled = updates.get(
-                C.CONF_ARTWORK_ENABLED,
-                False,
-            )
-
-            if enabled and not key:
+            if not key:
                 errors[C.CONF_STEAMGRIDDB_API_KEY] = (
                     "api_key_required"
                 )
@@ -185,9 +266,7 @@ class SteamOpenDisplayOptionsFlow(OptionsFlowWithReload):
                 except (ValueError, TypeError, KeyError):
                     errors["base"] = "invalid_settings"
 
-            if not errors and enabled:
-                # Validate on explicit submission of this
-                # category, including retries of revoked keys.
+            if not errors:
                 error = await validate_credentials(
                     async_get_clientsession(self.hass),
                     key,
@@ -199,21 +278,13 @@ class SteamOpenDisplayOptionsFlow(OptionsFlowWithReload):
             if not errors:
                 return self._save(updates)
 
-            values = {**values, **updates}
-
         return self._show(
             "steamgriddb",
             [
-                self._boolean(
-                    C.CONF_ARTWORK_ENABLED,
-                    values,
-                ),
                 (
                     probatio.Optional(
                         C.CONF_STEAMGRIDDB_API_KEY,
-                        default=values[
-                            C.CONF_STEAMGRIDDB_API_KEY
-                        ],
+                        default="",
                     ),
                     selector.TextSelector(
                         config=selector.TextSelectorConfig(
@@ -324,9 +395,7 @@ class SteamOpenDisplayOptionsFlow(OptionsFlowWithReload):
 
             values = {**values, **updates}
 
-        return self._show(
-            "artwork",
-            [
+        fields = [
                 self._select(
                     C.CONF_ARTWORK_FORMAT,
                     values,
@@ -400,7 +469,30 @@ class SteamOpenDisplayOptionsFlow(OptionsFlowWithReload):
                     C.CONF_ALLOW_EPILEPSY,
                     values,
                 ),
-            ],
+        ]
+
+        if (
+            values[C.CONF_ARTWORK_PROVIDER]
+            == ArtworkProvider.STEAM.value
+        ):
+            steamgriddb_only = {
+                C.CONF_ARTWORK_FORMAT,
+                C.CONF_ARTWORK_STYLES,
+                C.CONF_LOGO_STYLE,
+                C.CONF_ALLOW_NSFW,
+                C.CONF_ALLOW_HUMOR,
+                C.CONF_ALLOW_EPILEPSY,
+            }
+
+            fields = [
+                field
+                for field in fields
+                if field[0].schema not in steamgriddb_only
+            ]
+
+        return self._show(
+            "artwork",
+            fields,
             errors,
         )
 
