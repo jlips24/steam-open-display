@@ -15,7 +15,7 @@ from .selection import SelectionSettings, resolve_format
 
 
 SELECTION_VERSION = 2
-BACKGROUND_VERSION = 3
+BACKGROUND_VERSION = 4
 COMPOSITION_VERSION = 2
 
 

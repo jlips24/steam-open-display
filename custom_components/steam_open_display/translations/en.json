@@ -110,7 +110,7 @@
       },
       "artwork": {
         "title": "Artwork appearance",
-        "description": "Adjust game artwork and applicable SteamGridDB filters. Card layouts use a fixed muted blue background, or black for monochrome and grayscale displays. Logos and generated information are not processed by controlled diffusion.",
+        "description": "Adjust game artwork and applicable SteamGridDB filters. Card layouts use a fixed native blue background, or black for monochrome and grayscale displays. Logos and generated information are not processed by controlled diffusion.",
         "data": {
           "artwork_styles": "Preferred artwork styles",
           "logo_style": "Preferred logo style",

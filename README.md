@@ -16,7 +16,7 @@ for e-paper displays, dashboards, and other Home Assistant automations.
 | Achievements Only | No background artwork | Game logo, trophy, achievement counts and progress |
 
 Card layouts support landscape and portrait displays.
-They use a consistent muted blue background, or black
+They use a consistent native blue background, or black
 for monochrome and grayscale displays.
 
 Controlled diffusion processes game artwork only.

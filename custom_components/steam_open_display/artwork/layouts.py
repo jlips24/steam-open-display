@@ -371,7 +371,7 @@ def choose_background(
     ):
         return (0, 0, 0)
 
-    return (48, 69, 104)
+    return (0, 0, 255)
 
 
 def accent_color(profile, background=BLACK):
