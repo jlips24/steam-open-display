@@ -71,3 +71,5 @@ native-session/
 *.bak
 
 /steam-metadata-native/
+
+/steam-artwork-native/

@@ -30,3 +30,19 @@ These projects are not bundled runtime dependencies.
 
 Steam Open Display is an unofficial project and is not
 affiliated with or endorsed by Valve Corporation.
+
+## DejaVu fonts
+
+DejaVu Sans Bold is bundled for local rendering of achievement
+overlays.
+
+Project:
+https://dejavu-fonts.github.io/
+
+The font and its accompanying license are distributed in:
+
+- custom_components/steam_open_display/artwork/fonts/DejaVuSans-Bold.ttf
+- custom_components/steam_open_display/artwork/fonts/LICENSE
+
+See the bundled license for applicable copyright notices,
+permissions, and redistribution conditions.

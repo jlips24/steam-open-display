@@ -3,6 +3,8 @@ import logging
 
 from dataclasses import dataclass, replace
 
+from ..tasks import TaskFactory, create_background_task
+
 from .metadata import (
     get_game_metadata,
     get_achievement_progress,
@@ -25,10 +27,13 @@ class MetadataManager:
     def __init__(
         self,
         refresh_interval=DEFAULT_REFRESH_INTERVAL,
+        *,
+        task_factory: TaskFactory = create_background_task,
     ):
         if refresh_interval < 0:
             raise ValueError("Invalid refresh interval")
 
+        self._task_factory = task_factory
         self.refresh_interval = refresh_interval
         self._state = MetadataState()
         self._client = None
@@ -80,12 +85,18 @@ class MetadataManager:
         self._client = client
         self._publish(MetadataState(app_id=app_id))
 
-        self._task = asyncio.create_task(
+        self._task = None
+
+        if client is None or not app_id:
+            return
+
+        self._task = self._task_factory(
             self._transition(
                 client,
                 app_id,
                 generation,
-            )
+            ),
+            name="steam_open_display_metadata",
         )
         self._tasks.add(self._task)
         self._task.add_done_callback(self._tasks.discard)

@@ -20,7 +20,7 @@ class SteamEntity(Entity):
         entry: SteamConfigEntry,
         key: str,
     ) -> None:
-        self._manager = entry.runtime_data
+        self._manager = entry.runtime_data.steam
         self._state = self._manager.state
 
         steam_id = entry.data[CONF_STEAM_ID]

@@ -7,6 +7,7 @@ from dataclasses import replace
 
 import aiohttp
 
+from ..tasks import TaskFactory, create_background_task
 from .client import SteamClient
 from .metadata_manager import MetadataManager
 from .models import (
@@ -24,9 +25,19 @@ EXTENDED_BACKOFF = frozenset({6, 34, 50, 84})
 
 
 class SteamConnectionManager:
-    def __init__(self, refresh_token, refresh_interval=30):
+    def __init__(
+        self,
+        refresh_token,
+        refresh_interval=30,
+        *,
+        task_factory: TaskFactory = create_background_task,
+    ):
         self._refresh_token = refresh_token
-        self.metadata = MetadataManager(refresh_interval)
+        self._task_factory = task_factory
+        self.metadata = MetadataManager(
+            refresh_interval,
+            task_factory=task_factory,
+        )
         self._client = None
         self._state = SteamState()
         self._listeners = set()
@@ -92,7 +103,10 @@ class SteamConnectionManager:
         if self.running:
             return
 
-        self._task = asyncio.create_task(self._run())
+        self._task = self._task_factory(
+            self._run(),
+            name="steam_open_display_connection",
+        )
 
     async def stop(self):
         task = self._task

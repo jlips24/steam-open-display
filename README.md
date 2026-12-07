@@ -1,39 +1,50 @@
 # Steam Open Display
 
 A native Home Assistant custom integration for real-time Steam gameplay
-detection, achievement tracking, and planned OpenDisplay artwork automation.
+detection, achievement tracking, and customizable game artwork generation
+for e-paper displays, dashboards, and other Home Assistant automations.
 
 ## Features
 
-### Currently implemented
+### Steam connectivity
 
 - Passwordless Steam QR authentication
-- Real-time gameplay detection through Steam's client protocol
+- Real-time, event-driven gameplay detection
 - Gameplay detection while appearing Invisible
 - Gameplay detection across Steam devices
 - Current game name and App ID
 - Achievement progress for the currently running game
 - Configurable achievement refresh interval
-- Automatic reconnection
-- Persistent authentication
+- Automatic reconnection and persistent authentication
 - No periodic achievement requests while idle
 
-### Planned
+### Artwork generation
 
-- SteamGridDB artwork and logo composition
-- Automatic OpenDisplay display discovery
-- Display-aware artwork selection and composition
-- Automatic OpenDisplay artwork updates
-- Configurable idle display behavior
+- SteamGridDB artwork and logo retrieval
+- Automatic, landscape, and portrait artwork selection
+- Configurable artwork styles and content filters
+- Seven logo positions with adjustable sizing and shadows
+- Brightness, contrast, and saturation adjustments
+- Achievement counts, progress bars, and perfect-game overlays
+- Configurable output resolution
+- Eight output color profiles
+- Optional controlled background error diffusion
+- Persistent artwork caching
+- Automatic artwork regeneration when relevant achievement counts change
+- Native Home Assistant image entity and local media-source publication
+
+Artwork generation is optional and works independently of any specific
+display integration.
 
 ## Requirements
 
 - Home Assistant 2026.12.0 or newer
 - Steam account
 - Steam mobile app for QR authentication
+- SteamGridDB API key (only required for artwork generation)
 
 No companion server, Node.js runtime, Steam Web API key, or additional
-Python dependencies are required for the currently implemented features.
+Python dependencies are required.
 
 ## Installation
 
@@ -46,6 +57,10 @@ Python dependencies are required for the currently implemented features.
 7. Scan the authentication QR code using the Steam mobile app.
 8. Approve the login and submit the Home Assistant configuration form.
 
+For existing installations, update through HACS and restart Home
+Assistant. Existing Steam authentication and achievement settings
+are preserved.
+
 ## Entities
 
 | Entity | Type | Description |
@@ -53,9 +68,14 @@ Python dependencies are required for the currently implemented features.
 | Current game | Sensor | Name of the currently running Steam game |
 | Current game App ID | Sensor | Steam application ID; 0 when idle |
 | Gaming | Binary sensor | Whether a Steam game is running |
-| Achievements unlocked | Sensor | Number of unlocked achievements for the current game |
+| Achievements unlocked | Sensor | Number of unlocked achievements |
 | Achievements total | Sensor | Total achievements for the current game |
 | Connection status | Sensor | Current Steam connection state |
+| Game artwork | Image | Latest generated game artwork |
+| Artwork status | Sensor | Current artwork generation status |
+| Artwork App ID | Sensor | Steam App ID represented by the latest artwork |
+
+The three artwork entities are created when artwork generation is enabled.
 
 Gameplay presence is event-driven through a persistent Steam connection.
 It does not rely on periodic Steam Web API requests.
@@ -66,16 +86,87 @@ changes, or is detected after reconnecting.
 Game metadata is cleared when gameplay ends. Gameplay-related entities
 become unavailable when the Steam connection is lost.
 
+The artwork image retains the last published artwork when gameplay ends.
+
 ## Configuration
 
-After installation, navigate to Settings > Devices & services >
-Steam Open Display > Configure.
+Navigate to Settings > Devices & services > Steam Open Display > Configure.
 
-### Achievement refresh interval
+Settings are organized into four categories. Saving changed settings
+automatically reloads the integration without requiring Steam
+reauthentication.
 
-Controls how frequently achievement progress is refreshed while gaming.
+### SteamGridDB
 
-Available options:
+Enable artwork generation and enter a SteamGridDB API key.
+
+API keys are available at:
+https://www.steamgriddb.com/profile/preferences/api
+
+Credentials are validated when submitting this category with artwork
+generation enabled.
+
+Steam presence and achievement tracking work without SteamGridDB.
+
+### Output profile
+
+Configure the output image width, height, and color capabilities.
+
+Supported color profiles:
+
+| Profile | Colors |
+| --- | --- |
+| Full color (RGB) | Conventional full-color displays |
+| Monochrome | Black and white |
+| Grayscale | Four grayscale levels |
+| BWR | Black, white, red |
+| BWY | Black, white, yellow |
+| BWRY | Black, white, red, yellow |
+| Spectra 6 | Black, white, red, yellow, green, blue |
+| ACeP 7 | Black, white, red, yellow, green, blue, orange |
+
+Controlled background diffusion is optional and disabled by default.
+It reduces the amount of propagated quantization error, trading some
+color accuracy for less visible dithering noise.
+
+Diffusion applies only to the background. Logos and achievement
+overlays are composed afterward.
+
+A strength of 0% directly maps the background to the selected palette.
+A strength of 100% applies full controlled error diffusion.
+
+For conventional screens, use full-color RGB.
+
+For ACeP 7 displays, 35% is a recommended starting point based on
+development testing with a Waveshare 5.65-inch seven-color panel.
+
+Other limited-color profiles have not yet been physically validated.
+
+The output remains a PNG image. The receiving display integration
+is responsible for final display-specific color conversion and refresh.
+
+### Artwork and logo
+
+Configure artwork orientation, preferred artwork styles, separate
+game logos, logo position, logo width, shadows, image adjustments,
+and content filters.
+
+Automatic orientation chooses the supported artwork format that best
+matches the configured output aspect ratio.
+
+The integration prefers logo-free artwork for separate logo
+composition. Alternative orientations and styles may be used when
+preferred artwork is unavailable.
+
+Disabling separate logos does not remove logos embedded in artwork.
+
+NSFW, humorous, and epilepsy-flagged artwork are excluded by default.
+
+### Achievements
+
+Configure the achievement overlay, its width, and the refresh interval.
+
+Available refresh intervals:
 
 - Disabled
 - 15 seconds
@@ -88,15 +179,85 @@ Available options:
 Disabling periodic refresh does not disable the initial achievement
 lookup when a game starts or the connection is restored.
 
-Changing this setting reloads the integration without requiring
-reauthentication.
+Achievement requests are only made while gaming.
 
 Achievement counts are supplied by Steam and may be cached on Steam's
 servers. Newly unlocked achievements may not appear immediately.
 
+The achievement overlay is automatically positioned to avoid the
+separate logo. Games with all achievements unlocked receive a
+perfect-game overlay.
+
+## Using generated artwork
+
+The Game artwork image entity exposes the latest generated PNG.
+
+When a Home Assistant media directory is available, the image entity
+also exposes a media_source attribute containing a local media-source
+URI for use in compatible integrations and automations.
+
+The image entity's timestamp changes when newly published artwork
+differs from the previous artwork or represents a different game.
+
+Artwork status values:
+
+| Status | Meaning |
+| --- | --- |
+| Idle | No active artwork request |
+| Loading | Preparing artwork |
+| Ready | Artwork successfully generated |
+| No artwork available | No eligible background artwork found |
+| Error | Temporary artwork generation failure |
+| Authentication required | SteamGridDB rejected the API key |
+
+The Artwork App ID sensor identifies the game represented by the
+published image. It may differ from the current gameplay App ID while
+new artwork is being prepared.
+
+### OpenDisplay and other displays
+
+Steam Open Display does not directly control physical displays.
+
+Use Home Assistant automations to send generated artwork to OpenDisplay
+or another compatible display integration.
+
+Display refresh timing, idle behavior, and display selection are
+controlled by those automations.
+
+Ready-made automation blueprints are planned for a future release.
+
+## Caching and storage
+
+The integration maintains a persistent cache of the most recently
+generated artwork for each configured Steam account.
+
+Original assets, processed backgrounds, and composed artwork are
+reused when their relevant settings have not changed.
+
+Achievement-only updates can reuse the processed background and
+logo without downloading artwork again.
+
+The latest cached artwork is restored after restarting Home Assistant.
+
+Removing the integration's config entry removes its owned artwork
+cache and published media file.
+
+## Security and privacy
+
+Steam authentication tokens and SteamGridDB API keys are stored in
+Home Assistant's config entry storage. They are not encrypted at rest.
+
+Protect Home Assistant backups and configuration files accordingly.
+
+SteamGridDB credentials are sent to the SteamGridDB API and are not
+forwarded to artwork download servers.
+
+Artwork generation uses Steam App IDs to request game artwork.
+Achievement overlays are composed locally.
+
 ## Troubleshooting
 
-### Repeated disconnections
+### Repeated Steam disconnections
 
 Running multiple instances of this integration against the same Steam
 account may cause competing Steam sessions.
@@ -114,10 +275,29 @@ Some games may not expose achievement progress or metadata through
 Steam's services. Missing values are represented as unknown rather
 than zero.
 
-### Authentication required
+### Steam authentication required
 
 If Steam invalidates the saved authentication token, Home Assistant
 will prompt you to authenticate again using a QR code.
+
+### SteamGridDB authentication required
+
+Open the SteamGridDB configuration category and verify or replace
+your API key.
+
+### Missing artwork
+
+Some games may not have eligible SteamGridDB artwork.
+
+The integration attempts alternative supported artwork formats and
+periodically retries missing artwork while the game remains active.
+
+### Artwork does not refresh on a physical display
+
+Check the Game artwork entity, Artwork status, and Artwork App ID.
+
+If artwork is being generated correctly, check the automation
+responsible for uploading it to your display.
 
 ## Development roadmap
 
@@ -125,16 +305,38 @@ will prompt you to authenticate again using a QR code.
 | --- | --- |
 | v0.1.0 | Steam authentication and gameplay presence |
 | v0.2.0 | Game metadata and achievement tracking |
-| v0.3.0 | SteamGridDB artwork and logo composition |
-| v0.4.0 | OpenDisplay integration |
-| v0.5.0 | Configuration and polish |
+| v0.3.0 | Display-independent artwork generation |
+| v0.4.0 | Display automation blueprints and examples |
+| v0.5.0 | Reliability, documentation, and polish |
 | v1.0.0 | Stable release |
 
 ## Development status
 
-Early development preview. Steam gameplay detection, game metadata,
-and achievement tracking are implemented.
+Version 0.3.0 is currently in beta.
 
-OpenDisplay artwork functionality is not yet implemented.
+Steam connectivity, achievement tracking, and artwork generation
+are implemented. Live Home Assistant deployment and physical
+display acceptance testing are in progress.
 
-This project is unofficial and is not affiliated with Valve.
+This project is unofficial and is not affiliated with Valve,
+SteamGridDB, or OpenDisplay.
+
+## Post-v1.0 enhancements
+
+### Smart cropping
+- Identify visually important regions of background artwork.
+- Preserve characters, faces, and focal points where possible.
+- Adjust the crop position without increasing the amount cropped.
+- Maintain full-screen coverage and original aspect ratio.
+- Fall back to center cropping when no reliable focal point is found.
+
+### Smart logo placement
+- Automatically evaluate the seven supported logo positions.
+- Prefer areas with low visual complexity and strong contrast.
+- Avoid obscuring important subjects in the artwork.
+- Coordinate placement with the achievement overlay.
+- Preserve manual logo positioning as an option.
+
+Both features should prioritize local image analysis without
+requiring external AI services or additional API keys.
+These enhancements are outside the scope of v1.0.

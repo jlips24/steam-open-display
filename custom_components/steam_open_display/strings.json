@@ -47,11 +47,30 @@
       },
       "achievements_total": {
         "name": "Achievements total"
+      },
+      "artwork_status": {
+        "name": "Artwork status",
+        "state": {
+          "idle": "Idle",
+          "loading": "Loading",
+          "ready": "Ready",
+          "no_artwork": "No artwork available",
+          "error": "Error",
+          "authentication_required": "Authentication required"
+        }
+      },
+      "artwork_app_id": {
+        "name": "Artwork App ID"
       }
     },
     "binary_sensor": {
       "gaming": {
         "name": "Gaming"
+      }
+    },
+    "image": {
+      "game_artwork": {
+        "name": "Game artwork"
       }
     }
   },
@@ -59,16 +78,101 @@
     "step": {
       "init": {
         "title": "Steam Open Display settings",
-        "description": "Achievement progress is refreshed only while playing a Steam game.",
+        "description": "Choose a category to configure.",
+        "menu_options": {
+          "steamgriddb": "SteamGridDB",
+          "output": "Output profile",
+          "artwork": "Artwork and logo",
+          "achievements": "Achievements"
+        }
+      },
+      "steamgriddb": {
+        "title": "SteamGridDB",
+        "description": "Configure artwork generation using SteamGridDB. You can obtain an API key from https://www.steamgriddb.com/profile/preferences/api",
         "data": {
+          "artwork_enabled": "Enable artwork generation",
+          "steamgriddb_api_key": "SteamGridDB API key"
+        },
+        "data_description": {
+          "artwork_enabled": "Generate artwork for the currently playing Steam game. Steam presence and achievement sensors work independently of this setting.",
+          "steamgriddb_api_key": "Required when artwork generation is enabled."
+        }
+      },
+      "output": {
+        "title": "Output profile",
+        "description": "Configure the resolution and color capabilities of your intended display.",
+        "data": {
+          "output_width": "Output width",
+          "output_height": "Output height",
+          "color_profile": "Color profile",
+          "diffusion_enabled": "Controlled background diffusion",
+          "diffusion_strength": "Diffusion strength"
+        },
+        "data_description": {
+          "output_width": "Output image width in pixels.",
+          "output_height": "Output image height in pixels.",
+          "color_profile": "Select the color capabilities of your display. Full color is recommended for conventional screens.",
+          "diffusion_enabled": "Reduce background dithering noise on displays with limited color palettes. Does not affect full-color RGB output.",
+          "diffusion_strength": "0% maps directly to the selected palette. 100% applies full controlled error diffusion. 35% is the recommended starting point for ACeP 7."
+        }
+      },
+      "artwork": {
+        "title": "Artwork and logo",
+        "description": "Customize artwork selection, logo placement, image adjustments and content filters.",
+        "data": {
+          "artwork_format": "Artwork orientation",
+          "artwork_styles": "Preferred artwork styles",
+          "logo_enabled": "Enable separate logo",
+          "logo_style": "Preferred logo style",
+          "logo_position": "Logo position",
+          "logo_width": "Logo width",
+          "logo_shadow": "Logo shadow",
+          "brightness": "Brightness",
+          "contrast": "Contrast",
+          "saturation": "Saturation",
+          "allow_nsfw": "Allow NSFW artwork",
+          "allow_humor": "Allow humorous artwork",
+          "allow_epilepsy": "Allow epilepsy-flagged artwork"
+        },
+        "data_description": {
+          "artwork_format": "Automatic selects the orientation that best matches the output aspect ratio.",
+          "artwork_styles": "Leave empty to allow all eligible styles. Alternative artwork may be used when preferred artwork is unavailable.",
+          "logo_enabled": "Add a separate game logo to logo-free artwork. Does not remove logos embedded in artwork.",
+          "logo_style": "Preferred logo style. Other styles may be used when the preferred style is unavailable.",
+          "logo_position": "Position of the separate game logo.",
+          "logo_width": "Target logo width relative to the output image. The original aspect ratio is preserved.",
+          "logo_shadow": "Add a dark shadow to improve logo readability.",
+          "brightness": "100% preserves original brightness.",
+          "contrast": "100% preserves original contrast.",
+          "saturation": "100% preserves original saturation. 0% removes background color.",
+          "allow_nsfw": "Include artwork marked as not safe for work.",
+          "allow_humor": "Include artwork marked as humorous.",
+          "allow_epilepsy": "Include artwork flagged by SteamGridDB for potential epilepsy-related concerns."
+        }
+      },
+      "achievements": {
+        "title": "Achievements",
+        "description": "Configure achievement progress retrieval and its appearance on generated artwork.",
+        "data": {
+          "achievement_overlay_enabled": "Show achievement overlay",
+          "achievement_overlay_width": "Achievement overlay width",
           "achievement_refresh_interval": "Achievement refresh interval"
         },
         "data_description": {
-          "achievement_refresh_interval": "How often to refresh achievement counts. Disabling periodic refresh still retrieves achievements when a game starts."
+          "achievement_overlay_enabled": "Show unlocked achievements, total achievements and completion progress on generated artwork.",
+          "achievement_overlay_width": "Target overlay width relative to the output image. Placement is determined automatically to avoid overlapping the separate logo.",
+          "achievement_refresh_interval": "Achievement progress is refreshed only while playing a Steam game. Disabling periodic refresh still retrieves achievements when a game starts."
         }
       }
     },
     "error": {
+      "api_key_required": "A SteamGridDB API key is required.",
+      "invalid_api_key": "SteamGridDB rejected the API key.",
+      "steamgriddb_rate_limited": "SteamGridDB is rate limiting requests. Please try again later.",
+      "steamgriddb_cannot_connect": "Unable to validate credentials with SteamGridDB. Please try again later.",
+      "invalid_settings": "One or more settings are invalid.",
+      "invalid_output_settings": "Invalid output settings. Dimensions must be whole numbers between 1 and 4096 pixels, with a maximum total resolution of 8,388,608 pixels.",
+      "invalid_artwork_settings": "One or more artwork settings are invalid.",
       "invalid_refresh_interval": "Select a valid refresh interval."
     }
   },
@@ -82,6 +186,53 @@
         "120": "2 minutes",
         "300": "5 minutes",
         "600": "10 minutes"
+      }
+    },
+    "color_profile": {
+      "options": {
+        "rgb": "Full color (RGB)",
+        "monochrome": "Monochrome",
+        "grayscale": "Grayscale (4 levels)",
+        "bwr": "Black, white, red",
+        "bwy": "Black, white, yellow",
+        "bwry": "Black, white, red, yellow",
+        "spectra_6": "Spectra 6",
+        "acep_7": "ACeP 7"
+      }
+    },
+    "artwork_format": {
+      "options": {
+        "automatic": "Automatic",
+        "landscape": "Landscape",
+        "portrait": "Portrait"
+      }
+    },
+    "artwork_styles": {
+      "options": {
+        "alternate": "Alternate",
+        "blurred": "Blurred",
+        "no_logo": "No logo",
+        "material": "Material",
+        "white_logo": "White logo"
+      }
+    },
+    "logo_style": {
+      "options": {
+        "official": "Official",
+        "white": "White",
+        "black": "Black",
+        "custom": "Custom"
+      }
+    },
+    "logo_position": {
+      "options": {
+        "top_left": "Top left",
+        "top_center": "Top center",
+        "top_right": "Top right",
+        "center": "Center",
+        "bottom_left": "Bottom left",
+        "bottom_center": "Bottom center",
+        "bottom_right": "Bottom right"
       }
     }
   }
