@@ -4,62 +4,61 @@ A native Home Assistant custom integration for real-time Steam gameplay
 detection, achievement tracking, and customizable game artwork generation
 for e-paper displays, dashboards, and other Home Assistant automations.
 
-## New in v0.3.0-beta.2
+## New in v0.3.0-beta.3
 
-### Steam Original Assets
+### Four predefined screen layouts
 
-Steam Open Display now supports two artwork providers:
+| Layout | Artwork | Information |
+| --- | --- | --- |
+| Classic Artwork | Full-screen artwork | Game logo and achievement overlay |
+| Information Card | Uncropped landscape capsule | Game name and circular achievement progress |
+| Library Card | Uncropped portrait capsule | Game name and achievement statistics |
+| Achievements Only | No background artwork | Game logo, trophy, achievement counts and progress |
 
-| Provider | Backgrounds | Logos | API key |
+Card layouts support landscape and portrait displays.
+They use a consistent muted blue background, or black
+for monochrome and grayscale displays.
+
+Controlled diffusion processes game artwork only.
+Logos, card backgrounds, text and progress graphics are
+composed without controlled diffusion.
+
+### Independent artwork and logo sources
+
+| Provider | Artwork | Logos | API key |
 | --- | --- | --- | --- |
-| Steam Original Assets | Original Steam library heroes | Original Steam logos | Not required |
+| Steam Original Assets | Library heroes and capsules | Original Steam logos | Not required |
 | SteamGridDB | Community artwork | Community logos | Required |
 
-To select a provider, open the integration's configuration
-options and choose **Artwork source**.
+Artwork and logo providers can be configured independently.
 
-Steam Original Assets retrieves original library artwork
-directly from Steam's public CDN. Backgrounds and logos are
-retrieved separately, allowing independent cropping, logo
-positioning, and sizing.
+When Steam Original Assets cannot find an asset, SteamGridDB
+is used as a fallback if an API key is configured. Artwork and
+logo fallback are independent. Temporary provider failures are
+retried rather than silently switching providers.
 
-Both providers support:
+SteamGridDB does not automatically fall back to Steam.
 
-- Custom output resolution and color profiles.
-- Brightness, contrast, and saturation adjustments.
-- Controlled background diffusion.
-- Configurable logo placement, sizing, and shadows.
-- Achievement progress overlays.
-- Persistent artwork caching.
-- Image entities and local media publication.
+### Upgrading from earlier betas
 
-Existing installations retain SteamGridDB as their provider.
-Switching providers preserves SteamGridDB preferences and
-automatically invalidates incompatible artwork caches.
+Existing installations default to Classic Artwork and retain
+their selected artwork provider. The logo provider initially
+matches the existing artwork provider.
 
-SteamGridDB-specific artwork orientation, style, and content
-filters are hidden when using Steam Original Assets.
+Manual artwork orientation, logo placement, logo sizing and
+achievement overlay sizing have been replaced by predefined
+layout geometry.
 
-### Credential handling
-
-Steam Original Assets does not require an API key.
-Previously saved SteamGridDB API keys are retained when
-switching providers and are no longer populated into the
-configuration form. Leave the credential field blank to
-retain a previously saved key.
-
-Steam CDN requests do not include Steam authentication
-tokens or SteamGridDB credentials.
+Existing Steam authentication and SteamGridDB credentials
+are preserved.
 
 ### Known limitations
 
-- Original Steam artwork availability depends on the game.
-- Games requiring newer hash-based CDN asset paths may not
-  be supported yet.
-- Missing original artwork does not automatically fall back
-  to SteamGridDB.
-- SteamGridDB content filters do not apply to original
-  publisher artwork.
+- Steam asset availability varies by game.
+- Newer hash-based Steam CDN asset paths are not yet supported.
+- SteamGridDB content filters do not apply to original Steam assets.
+- Physical color reproduction depends on the receiving display.
+- A single output profile is supported per configured Steam account.
 
 ## Features
 
@@ -77,17 +76,18 @@ tokens or SteamGridDB credentials.
 
 ### Artwork generation
 
-- SteamGridDB artwork and logo retrieval
-- Automatic, landscape, and portrait artwork selection
+- Four predefined, responsive screen layouts
+- Independent Steam and SteamGridDB artwork and logo sources
+- Optional SteamGridDB fallback for missing original assets
+- Uncropped landscape and portrait capsules in card layouts
 - Configurable artwork styles and content filters
-- Seven logo positions with adjustable sizing and shadows
 - Brightness, contrast, and saturation adjustments
-- Achievement counts, progress bars, and perfect-game overlays
+- Achievement counts, progress indicators, and perfect-game displays
 - Configurable output resolution
 - Eight output color profiles
-- Optional controlled background error diffusion
-- Persistent artwork caching
-- Automatic artwork regeneration when relevant achievement counts change
+- Optional controlled artwork error diffusion
+- Persistent, independently keyed artwork and logo caching
+- Automatic regeneration when relevant achievement counts change
 - Native Home Assistant image entity and local media-source publication
 
 Artwork generation is optional and works independently of any specific
@@ -98,7 +98,7 @@ display integration.
 - Home Assistant 2026.12.0 or newer
 - Steam account
 - Steam mobile app for QR authentication
-- SteamGridDB API key (only required for artwork generation)
+- SteamGridDB API key (only required when using SteamGridDB)
 
 No companion server, Node.js runtime, Steam Web API key, or additional
 Python dependencies are required.
@@ -149,27 +149,46 @@ The artwork image retains the last published artwork when gameplay ends.
 
 Navigate to Settings > Devices & services > Steam Open Display > Configure.
 
-Settings are organized into four categories. Saving changed settings
+Settings are organized into five categories. Saving changed settings
 automatically reloads the integration without requiring Steam
 reauthentication.
 
-### SteamGridDB
+### Artwork & logo sources
 
-Enable artwork generation and enter a SteamGridDB API key.
+Enable artwork generation and select one of the four screen layouts.
+
+The next form displays the source options applicable to that layout.
+
+Classic Artwork supports a separate game logo. Information Card
+and Library Card use complete, uncropped capsules without a separate
+logo. Achievements Only uses a standalone logo without background
+artwork.
+
+Classic Artwork prefers logo-free SteamGridDB artwork when composing
+separate logos. Alternative formats and styles may be used when
+preferred assets are unavailable.
+
+Disabling separate logos does not remove embedded artwork logos.
+
+### SteamGridDB credentials
 
 API keys are available at:
 https://www.steamgriddb.com/profile/preferences/api
 
-Credentials are validated when submitting this category with artwork
-generation enabled.
+A key is required when SteamGridDB is selected as an active source.
+When using Steam Original Assets, a key is optional and enables
+fallback for missing artwork and logos.
 
-Steam presence and achievement tracking work without SteamGridDB.
+Leave the API key field blank to retain an existing key.
+Use the removal toggle to remove optional credentials.
 
-### Output profile
+Stored keys are not prepopulated into the configuration form.
+Steam CDN requests do not contain Steam authentication tokens
+or SteamGridDB credentials.
+
+### Display settings
 
 Configure the output image width, height, and color capabilities.
-
-Supported color profiles:
 
 | Profile | Colors |
 | --- | --- |
@@ -182,14 +201,14 @@ Supported color profiles:
 | Spectra 6 | Black, white, red, yellow, green, blue |
 | ACeP 7 | Black, white, red, yellow, green, blue, orange |
 
-Controlled background diffusion is optional and disabled by default.
-It reduces the amount of propagated quantization error, trading some
-color accuracy for less visible dithering noise.
+Controlled diffusion is optional and disabled by default.
+It reduces propagated quantization error, trading some color
+accuracy for less visible dithering noise.
 
-Diffusion applies only to the background. Logos and achievement
-overlays are composed afterward.
+Only game artwork receives controlled diffusion. Card backgrounds,
+logos and generated information are not processed by it.
 
-A strength of 0% directly maps the background to the selected palette.
+A strength of 0% directly maps artwork to the selected palette.
 A strength of 100% applies full controlled error diffusion.
 
 For conventional screens, use full-color RGB.
@@ -200,32 +219,32 @@ development testing with a Waveshare 5.65-inch seven-color panel.
 Other limited-color profiles have not yet been physically validated.
 
 The output remains a PNG image. The receiving display integration
-is responsible for final display-specific color conversion and refresh.
+is responsible for final color conversion and refresh.
 
-### Artwork and logo
+### Artwork appearance
 
-Configure artwork orientation, preferred artwork styles, separate
-game logos, logo position, logo width, shadows, image adjustments,
-and content filters.
+Configure brightness, contrast, saturation, applicable artwork
+and logo styles, content filters and Classic Artwork logo shadows.
 
-Automatic orientation chooses the supported artwork format that best
-matches the configured output aspect ratio.
+Information Card and Library Card do not prioritize logo-free
+artwork because their capsules are displayed without cropping
+or separate logo composition.
 
-The integration prefers logo-free artwork for separate logo
-composition. Alternative orientations and styles may be used when
-preferred artwork is unavailable.
+NSFW, humorous, and epilepsy-flagged SteamGridDB assets are
+excluded by default.
 
-Disabling separate logos does not remove logos embedded in artwork.
-
-NSFW, humorous, and epilepsy-flagged artwork are excluded by default.
+Available settings depend on the selected layout and sources,
+including whether SteamGridDB fallback is available.
 
 ### Achievements
 
-Configure the achievement overlay, its width, and the refresh interval.
+Configure achievement visibility and refresh interval.
+
+Achievements Only always displays achievement information.
 
 Available refresh intervals:
 
-- Disabled
+- On game launch only
 - 15 seconds
 - 30 seconds (default)
 - 1 minute
@@ -241,9 +260,7 @@ Achievement requests are only made while gaming.
 Achievement counts are supplied by Steam and may be cached on Steam's
 servers. Newly unlocked achievements may not appear immediately.
 
-The achievement overlay is automatically positioned to avoid the
-separate logo. Games with all achievements unlocked receive a
-perfect-game overlay.
+Games with all achievements unlocked receive a perfect-game display.
 
 ## Using generated artwork
 
@@ -263,7 +280,7 @@ Artwork status values:
 | Idle | No active artwork request |
 | Loading | Preparing artwork |
 | Ready | Artwork successfully generated |
-| No artwork available | No eligible background artwork found |
+| No artwork available | No eligible background artwork found for a layout requiring it |
 | Error | Temporary artwork generation failure |
 | Authentication required | SteamGridDB rejected the API key |
 
@@ -339,15 +356,19 @@ will prompt you to authenticate again using a QR code.
 
 ### SteamGridDB authentication required
 
-Open the SteamGridDB configuration category and verify or replace
+Open the SteamGridDB credentials category and verify or replace
 your API key.
 
 ### Missing artwork
 
-Some games may not have eligible SteamGridDB artwork.
+Some games may not have eligible artwork from the selected provider.
 
-The integration attempts alternative supported artwork formats and
-periodically retries missing artwork while the game remains active.
+Steam Original Assets can fall back to SteamGridDB when a key is
+configured. Missing assets are periodically retried while the game
+remains active.
+
+Achievements Only does not require background artwork and can
+display the game name when a standalone logo is unavailable.
 
 ### Artwork does not refresh on a physical display
 
@@ -369,7 +390,7 @@ responsible for uploading it to your display.
 
 ## Development status
 
-Version 0.3.0 is currently in beta.
+Version 0.3.0-beta.3 is currently in beta.
 
 Steam connectivity, achievement tracking, and artwork generation
 are implemented. Live Home Assistant deployment and physical
@@ -388,11 +409,11 @@ SteamGridDB, or OpenDisplay.
 - Fall back to center cropping when no reliable focal point is found.
 
 ### Smart logo placement
-- Automatically evaluate the seven supported logo positions.
+- Automatically evaluate alternative logo positions.
 - Prefer areas with low visual complexity and strong contrast.
 - Avoid obscuring important subjects in the artwork.
 - Coordinate placement with the achievement overlay.
-- Preserve manual logo positioning as an option.
+- Consider optional advanced placement controls.
 
 Both features should prioritize local image analysis without
 requiring external AI services or additional API keys.

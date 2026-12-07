@@ -78,118 +78,98 @@
     "step": {
       "init": {
         "title": "Steam Open Display settings",
-        "description": "Choose a category to configure.",
         "menu_options": {
-          "provider": "Artwork source",
-          "output": "Output profile",
-          "artwork": "Artwork and logo",
+          "provider": "Artwork & logo sources",
+          "steamgriddb": "SteamGridDB credentials",
+          "output": "Display settings",
+          "artwork": "Artwork appearance",
           "achievements": "Achievements"
         }
       },
       "steamgriddb": {
         "title": "SteamGridDB credentials",
-        "description": "Enter your SteamGridDB API key. Leave the field empty to retain a previously saved key. You can obtain an API key from https://www.steamgriddb.com/profile/preferences/api",
+        "description": "An API key is required when SteamGridDB is selected as an active source. It is optional when using Steam Original Assets and enables fallback artwork and logos. Leave the key field blank to retain your saved key.",
         "data": {
-          "steamgriddb_api_key": "SteamGridDB API key"
+          "steamgriddb_api_key": "SteamGridDB API key",
+          "remove_api_key": "Remove saved API key"
         },
         "data_description": {
-          "steamgriddb_api_key": "Required when using SteamGridDB. Not required for original Steam artwork."
+          "remove_api_key": "Disable SteamGridDB fallback and remove the stored key. You must first change any active SteamGridDB sources to Steam Original Assets."
         }
       },
       "output": {
-        "title": "Output profile",
-        "description": "Configure the resolution and color capabilities of your intended display.",
+        "title": "Display settings",
+        "description": "Configure the dimensions and color capabilities of your output display. Controlled diffusion processes game artwork only and is disabled for full-color RGB displays.",
         "data": {
           "output_width": "Output width",
           "output_height": "Output height",
-          "color_profile": "Color profile",
-          "diffusion_enabled": "Controlled background diffusion",
+          "color_profile": "Display color profile",
+          "diffusion_enabled": "Enable controlled diffusion",
           "diffusion_strength": "Diffusion strength"
-        },
-        "data_description": {
-          "output_width": "Output image width in pixels.",
-          "output_height": "Output image height in pixels.",
-          "color_profile": "Select the color capabilities of your display. Full color is recommended for conventional screens.",
-          "diffusion_enabled": "Reduce background dithering noise on displays with limited color palettes. Does not affect full-color RGB output.",
-          "diffusion_strength": "0% maps directly to the selected palette. 100% applies full controlled error diffusion. 35% is the recommended starting point for ACeP 7."
         }
       },
       "artwork": {
-        "title": "Artwork and logo",
-        "description": "Customize artwork selection, logo placement and image adjustments. Available selection settings depend on the chosen provider.",
+        "title": "Artwork appearance",
+        "description": "Adjust game artwork and applicable SteamGridDB filters. Card layouts use a fixed muted blue background, or black for monochrome and grayscale displays. Logos and generated information are not processed by controlled diffusion.",
         "data": {
-          "artwork_format": "Artwork orientation",
           "artwork_styles": "Preferred artwork styles",
-          "logo_enabled": "Enable separate logo",
           "logo_style": "Preferred logo style",
-          "logo_position": "Logo position",
-          "logo_width": "Logo width",
-          "logo_shadow": "Logo shadow",
-          "brightness": "Brightness",
-          "contrast": "Contrast",
-          "saturation": "Saturation",
+          "logo_shadow": "Show logo shadow",
+          "brightness": "Artwork brightness",
+          "contrast": "Artwork contrast",
+          "saturation": "Artwork saturation",
           "allow_nsfw": "Allow NSFW artwork",
           "allow_humor": "Allow humorous artwork",
           "allow_epilepsy": "Allow epilepsy-flagged artwork"
-        },
-        "data_description": {
-          "artwork_format": "Automatic selects the orientation that best matches the output aspect ratio.",
-          "artwork_styles": "Leave empty to allow all eligible styles. Alternative artwork may be used when preferred artwork is unavailable.",
-          "logo_enabled": "Add a separate game logo to logo-free artwork. Does not remove logos embedded in artwork.",
-          "logo_style": "Preferred logo style. Other styles may be used when the preferred style is unavailable.",
-          "logo_position": "Position of the separate game logo.",
-          "logo_width": "Target logo width relative to the output image. The original aspect ratio is preserved.",
-          "logo_shadow": "Add a dark shadow to improve logo readability.",
-          "brightness": "100% preserves original brightness.",
-          "contrast": "100% preserves original contrast.",
-          "saturation": "100% preserves original saturation. 0% removes background color.",
-          "allow_nsfw": "Include artwork marked as not safe for work.",
-          "allow_humor": "Include artwork marked as humorous.",
-          "allow_epilepsy": "Include artwork flagged by SteamGridDB for potential epilepsy-related concerns."
         }
       },
       "achievements": {
         "title": "Achievements",
-        "description": "Configure achievement progress retrieval and its appearance on generated artwork.",
+        "description": "Achievement progress is refreshed only while a game is active. Achievements Only always displays progress.",
         "data": {
-          "achievement_overlay_enabled": "Show achievement overlay",
-          "achievement_overlay_width": "Achievement overlay width",
+          "achievement_overlay_enabled": "Show achievement progress",
           "achievement_refresh_interval": "Achievement refresh interval"
-        },
-        "data_description": {
-          "achievement_overlay_enabled": "Show unlocked achievements, total achievements and completion progress on generated artwork.",
-          "achievement_overlay_width": "Target overlay width relative to the output image. Placement is determined automatically to avoid overlapping the separate logo.",
-          "achievement_refresh_interval": "Achievement progress is refreshed only while playing a Steam game. Disabling periodic refresh still retrieves achievements when a game starts."
         }
       },
       "provider": {
-        "title": "Artwork source",
-        "description": "Choose the source of game backgrounds and logos. Original Steam assets do not require an API key.",
+        "title": "Screen layout",
+        "description": "Choose how your current Steam game is displayed.",
         "data": {
           "artwork_enabled": "Enable artwork generation",
-          "artwork_provider": "Artwork provider"
+          "screen_layout": "Screen layout"
         },
         "data_description": {
-          "artwork_enabled": "Generate artwork for the currently playing Steam game. Presence and achievement sensors work independently of this setting.",
-          "artwork_provider": "Use original Steam library artwork or community artwork from SteamGridDB."
+          "screen_layout": "Classic Artwork fills the screen. Information Card uses landscape artwork. Library Card uses portrait artwork. Achievements Only emphasizes the game logo and achievement progress."
+        }
+      },
+      "sources": {
+        "title": "Artwork and logo sources",
+        "description": "Choose independent sources for your game artwork and logo. When a Steam asset is missing, SteamGridDB can provide a fallback if an API key is configured.",
+        "data": {
+          "artwork_provider": "Artwork source",
+          "logo_provider": "Logo source",
+          "logo_enabled": "Show standalone game logo"
         }
       }
     },
     "error": {
-      "api_key_required": "A SteamGridDB API key is required.",
+      "api_key_required": "An API key is required for the selected SteamGridDB source.",
       "invalid_api_key": "SteamGridDB rejected the API key.",
-      "steamgriddb_rate_limited": "SteamGridDB is rate limiting requests. Please try again later.",
-      "steamgriddb_cannot_connect": "Unable to validate credentials with SteamGridDB. Please try again later.",
-      "invalid_settings": "One or more settings are invalid.",
+      "steamgriddb_rate_limited": "SteamGridDB is rate limiting requests. Try again later.",
+      "steamgriddb_cannot_connect": "Unable to connect to SteamGridDB.",
+      "invalid_settings": "Invalid configuration settings.",
       "invalid_output_settings": "Invalid output settings. Dimensions must be whole numbers between 1 and 4096 pixels, with a maximum total resolution of 8,388,608 pixels.",
-      "invalid_artwork_settings": "One or more artwork settings are invalid.",
-      "invalid_refresh_interval": "Select a valid refresh interval."
+      "invalid_artwork_settings": "Invalid artwork settings.",
+      "invalid_refresh_interval": "Invalid refresh interval."
+    },
+    "abort": {
+      "no_artwork_settings": "There are no additional artwork appearance settings for the selected layout and sources."
     }
   },
   "selector": {
     "achievement_refresh_interval": {
       "options": {
-        "0": "Disabled",
+        "0": "On game launch only",
         "15": "15 seconds",
         "30": "30 seconds",
         "60": "1 minute",
@@ -201,20 +181,13 @@
     "color_profile": {
       "options": {
         "rgb": "Full color (RGB)",
-        "monochrome": "Monochrome",
-        "grayscale": "Grayscale (4 levels)",
-        "bwr": "Black, white, red",
-        "bwy": "Black, white, yellow",
-        "bwry": "Black, white, red, yellow",
+        "monochrome": "Black and white",
+        "grayscale": "Grayscale",
+        "bwr": "Black, white and red",
+        "bwy": "Black, white and yellow",
+        "bwry": "Black, white, red and yellow",
         "spectra_6": "Spectra 6",
-        "acep_7": "ACeP 7"
-      }
-    },
-    "artwork_format": {
-      "options": {
-        "automatic": "Automatic",
-        "landscape": "Landscape",
-        "portrait": "Portrait"
+        "acep_7": "ACeP 7-color"
       }
     },
     "artwork_styles": {
@@ -234,21 +207,24 @@
         "custom": "Custom"
       }
     },
-    "logo_position": {
-      "options": {
-        "top_left": "Top left",
-        "top_center": "Top center",
-        "top_right": "Top right",
-        "center": "Center",
-        "bottom_left": "Bottom left",
-        "bottom_center": "Bottom center",
-        "bottom_right": "Bottom right"
-      }
-    },
     "artwork_provider": {
       "options": {
         "steam": "Steam Original Assets",
         "steamgriddb": "SteamGridDB"
+      }
+    },
+    "logo_provider": {
+      "options": {
+        "steam": "Steam Original Assets",
+        "steamgriddb": "SteamGridDB"
+      }
+    },
+    "screen_layout": {
+      "options": {
+        "classic": "Classic Artwork",
+        "information": "Information Card",
+        "library": "Library Card",
+        "achievements": "Achievements Only"
       }
     }
   }

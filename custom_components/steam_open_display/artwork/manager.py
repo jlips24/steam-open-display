@@ -52,6 +52,7 @@ class ArtworkRequest:
     settings: ArtworkSettings
     unlocked: int | None = None
     total: int | None = None
+    game_name: str | None = None
 
 
 class ArtworkManager:
@@ -148,6 +149,7 @@ class ArtworkManager:
         app_id: int | None,
         unlocked: int | None = None,
         total: int | None = None,
+        game_name: str | None = None,
     ) -> None:
         """Update desired artwork without starting another worker."""
 
@@ -160,6 +162,7 @@ class ArtworkManager:
                 settings=self._settings,
                 unlocked=unlocked,
                 total=total,
+                game_name=game_name,
             )
             if app_id is not None and app_id > 0
             else None
@@ -191,6 +194,7 @@ class ArtworkManager:
                 self._request.app_id,
                 self._request.unlocked,
                 self._request.total,
+                self._request.game_name,
             )
 
     async def start(self) -> None:
@@ -311,8 +315,9 @@ class ArtworkManager:
                 await self._wait()
                 continue
 
-            selection_key = request.settings.selection_key(
-                request.app_id
+            selection_key = (
+                request.settings.selection_key(request.app_id),
+                request.settings.logo_selection_key(request.app_id),
             )
 
             if selection_key != active_selection:
@@ -364,30 +369,28 @@ class ArtworkManager:
                 and working is not None
                 and working.app_id == request.app_id
             ):
-                request = ArtworkRequest(
-                    app_id=request.app_id,
-                    settings=request.settings,
-                    unlocked=working.achievements_unlocked,
-                    total=working.achievements_total,
-                )
+                request = ArtworkRequest(app_id=request.app_id, settings=request.settings, unlocked=working.achievements_unlocked, total=working.achievements_total, game_name=request.game_name)
 
-            if refresh_missing:
-                working = None
 
             self._publish(ArtworkStatus.LOADING)
 
             try:
-                prepared = await self._service.prepare(
-                    request.app_id,
-                    request.settings,
-                    unlocked=request.unlocked,
-                    total=request.total,
-                    cached=working,
-                )
+                prepared = await self._service.prepare(request.app_id, request.settings, unlocked=request.unlocked, total=request.total, cached=working, game_name=request.game_name, refresh_missing=refresh_missing)
 
                 working = prepared
 
-                if prepared.original_background is None:
+                missing_background = (
+                    request.settings.uses_artwork
+                    and prepared.original_background is None
+                )
+
+                missing_logo = (
+                    request.settings.uses_logo
+                    and not prepared.embedded_logo
+                    and prepared.logo is None
+                )
+
+                if missing_background or missing_logo:
                     if missing_until is None or refresh_missing:
                         missing_until = (
                             loop.time() + MISSING_ARTWORK_DELAY
@@ -429,7 +432,7 @@ class ArtworkManager:
 
                 status = (
                     ArtworkStatus.NO_ARTWORK
-                    if prepared.original_background is None
+                    if missing_background
                     else ArtworkStatus.READY
                 )
 

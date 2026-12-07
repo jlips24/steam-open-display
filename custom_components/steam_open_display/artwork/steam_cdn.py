@@ -1,7 +1,9 @@
-"""Retrieve original Steam library artwork."""
+"""Retrieve original Steam artwork from public CDN endpoints."""
+
+import hashlib
 
 from dataclasses import dataclass
-import hashlib
+from enum import StrEnum
 
 import aiohttp
 
@@ -17,6 +19,18 @@ HERO_FILENAMES = (
     "library_hero.png",
 )
 
+HEADER_FILENAMES = (
+    "header.jpg",
+    "header.png",
+    "capsule_616x353.jpg",
+    "capsule_616x353.png",
+)
+
+PORTRAIT_FILENAMES = (
+    "library_600x900.jpg",
+    "library_600x900.png",
+)
+
 LOGO_FILENAMES = (
     "logo.png",
     "library_logo.png",
@@ -24,21 +38,34 @@ LOGO_FILENAMES = (
 
 MAX_DOWNLOAD_BYTES = 32 * 1024 * 1024
 
-SUPPORTED_MIME_TYPES = frozenset({
+SUPPORTED_MIME_TYPES = {
     "image/png",
     "image/jpeg",
     "image/webp",
-})
+}
 
 
 class SteamCDNError(Exception):
-    """Steam CDN request failed."""
+    """Steam CDN retrieval failed."""
+
+
+class SteamAssetType(StrEnum):
+    HERO = "hero"
+    LANDSCAPE = "landscape"
+    PORTRAIT = "portrait"
+    LOGO = "logo"
+
+
+ASSET_FILENAMES = {
+    SteamAssetType.HERO: HERO_FILENAMES,
+    SteamAssetType.LANDSCAPE: HEADER_FILENAMES,
+    SteamAssetType.PORTRAIT: PORTRAIT_FILENAMES,
+    SteamAssetType.LOGO: LOGO_FILENAMES,
+}
 
 
 @dataclass(frozen=True, slots=True)
 class SteamAsset:
-    """Downloaded original Steam artwork."""
-
     id: int
     url: str
     data: bytes
@@ -46,28 +73,39 @@ class SteamAsset:
 
 @dataclass(frozen=True, slots=True)
 class SteamArtwork:
-    """Original background and optional separate logo."""
-
     background: SteamAsset | None = None
     logo: SteamAsset | None = None
 
 
-def asset_id(data: bytes) -> int:
-    """Generate a deterministic identity from asset contents."""
-
-    return int.from_bytes(
-        hashlib.sha256(data).digest()[:8],
-        byteorder="big",
-    ) & ((1 << 63) - 1)
+def asset_id(data):
+    return (
+        int.from_bytes(
+            hashlib.sha256(data).digest()[:8],
+            "big",
+        )
+        & ((1 << 63) - 1)
+    )
 
 
 class SteamCDNClient:
-    """Download public Steam artwork without credentials."""
+    """Download Steam assets without authentication."""
 
     def __init__(self):
         self._timeout = aiohttp.ClientTimeout(
             total=20,
             connect=5,
+        )
+
+    @staticmethod
+    def _validate_app_id(app_id):
+        if type(app_id) is not int or app_id <= 0:
+            raise ValueError("Invalid Steam App ID")
+
+    def _session(self):
+        return aiohttp.ClientSession(
+            timeout=self._timeout,
+            cookie_jar=aiohttp.DummyCookieJar(),
+            trust_env=False,
         )
 
     async def _download(self, session, url):
@@ -81,21 +119,17 @@ class SteamCDNClient:
 
             if response.status != 200:
                 raise SteamCDNError(
-                    f"Steam CDN HTTP {response.status}"
+                    f"Steam CDN returned HTTP {response.status}"
                 )
 
             if response.content_type not in SUPPORTED_MIME_TYPES:
-                raise SteamCDNError(
-                    "Unsupported Steam artwork content type"
-                )
+                raise SteamCDNError("Unsupported image MIME type")
 
             if (
                 response.content_length is not None
                 and response.content_length > MAX_DOWNLOAD_BYTES
             ):
-                raise SteamCDNError(
-                    "Steam artwork exceeds download size limit"
-                )
+                raise SteamCDNError("Steam asset exceeds size limit")
 
             data = bytearray()
 
@@ -104,23 +138,26 @@ class SteamCDNClient:
 
                 if len(data) > MAX_DOWNLOAD_BYTES:
                     raise SteamCDNError(
-                        "Steam artwork exceeds download size limit"
+                        "Steam asset exceeds size limit"
                     )
 
             if not data:
-                raise SteamCDNError(
-                    "Steam CDN returned an empty asset"
-                )
+                raise SteamCDNError("Empty Steam asset")
 
-        content = bytes(data)
+            content = bytes(data)
 
-        return SteamAsset(
-            id=asset_id(content),
-            url=url,
-            data=content,
-        )
+            return SteamAsset(
+                id=asset_id(content),
+                url=url,
+                data=content,
+            )
 
-    async def _find_asset(self, session, app_id, filenames):
+    async def _find_asset(
+        self,
+        session,
+        app_id,
+        filenames,
+    ):
         last_error = None
 
         for filename in filenames:
@@ -128,10 +165,7 @@ class SteamCDNClient:
                 url = f"{base}/{app_id}/{filename}"
 
                 try:
-                    asset = await self._download(
-                        session,
-                        url,
-                    )
+                    asset = await self._download(session, url)
 
                 except (
                     aiohttp.ClientError,
@@ -145,31 +179,41 @@ class SteamCDNClient:
                 if asset is not None:
                     return asset
 
-        # Do not mistake temporary failures for missing artwork.
         if last_error is not None:
             raise SteamCDNError(
-                "Unable to retrieve original Steam artwork"
+                "Unable to retrieve Steam asset"
             ) from last_error
 
         return None
 
+    async def get_asset(
+        self,
+        app_id,
+        asset_type: SteamAssetType,
+    ) -> SteamAsset | None:
+        """Retrieve a single asset independently."""
+
+        self._validate_app_id(app_id)
+        asset_type = SteamAssetType(asset_type)
+
+        async with self._session() as session:
+            return await self._find_asset(
+                session,
+                app_id,
+                ASSET_FILENAMES[asset_type],
+            )
+
     async def get_artwork(
         self,
-        app_id: int,
+        app_id,
         *,
-        logo_enabled: bool = True,
+        logo_enabled=True,
     ) -> SteamArtwork:
-        """Retrieve original library hero and optional logo."""
+        """Maintain compatibility with the beta.2 artwork service."""
 
-        if type(app_id) is not int or app_id <= 0:
-            raise ValueError("Invalid App ID")
+        self._validate_app_id(app_id)
 
-        async with aiohttp.ClientSession(
-            timeout=self._timeout,
-            cookie_jar=aiohttp.DummyCookieJar(),
-            trust_env=False,
-        ) as session:
-
+        async with self._session() as session:
             background = await self._find_asset(
                 session,
                 app_id,
@@ -188,7 +232,7 @@ class SteamCDNClient:
                     LOGO_FILENAMES,
                 )
 
-        return SteamArtwork(
-            background=background,
-            logo=logo,
-        )
+            return SteamArtwork(
+                background=background,
+                logo=logo,
+            )

@@ -12,17 +12,15 @@ from homeassistant.helpers.aiohttp_client import (
 )
 
 from . import const as C
-
 from .artwork.config import (
     ARTWORK_STYLES,
     LOGO_STYLES,
     MAX_OUTPUT_DIMENSION,
     parse_artwork_options,
 )
-from .artwork.composition import LogoPosition
+from .artwork.layouts import ScreenLayout
 from .artwork.profiles import ColorProfile
 from .artwork.provider import ArtworkProvider
-from .artwork.steamgriddb import ArtworkFormat
 from .artwork.validation import validate_credentials
 
 
@@ -31,12 +29,19 @@ class SteamOpenDisplayOptionsFlow(OptionsFlowWithReload):
 
     @property
     def _values(self):
-        return {
+        values = {
             **C.DEFAULT_ARTWORK_OPTIONS,
             C.CONF_ACHIEVEMENT_REFRESH_INTERVAL:
                 C.DEFAULT_ACHIEVEMENT_REFRESH_INTERVAL,
             **self.config_entry.options,
         }
+
+        values.setdefault(
+            C.CONF_LOGO_PROVIDER,
+            values[C.CONF_ARTWORK_PROVIDER],
+        )
+
+        return values
 
     def _boolean(self, key, values):
         return (
@@ -105,24 +110,35 @@ class SteamOpenDisplayOptionsFlow(OptionsFlowWithReload):
         )
 
     def _save(self, updates):
+        data = {
+            **self.config_entry.options,
+            C.CONF_LOGO_PROVIDER:
+                self._values[C.CONF_LOGO_PROVIDER],
+            **updates,
+        }
+
+        # Remove obsolete beta.1 and beta.2 controls.
+        for key in (
+            C.CONF_ARTWORK_FORMAT,
+            C.CONF_LOGO_POSITION,
+            C.CONF_LOGO_WIDTH,
+            C.CONF_ACHIEVEMENT_OVERLAY_WIDTH,
+        ):
+            data.pop(key, None)
+
         return self.async_create_entry(
             title="",
-            data={
-                **self.config_entry.options,
-                **updates,
-            },
+            data=data,
         )
 
     def _validate(self, updates):
-        parse_artwork_options({
-            **self.config_entry.options,
+        return parse_artwork_options({
+            **self._values,
             **updates,
         })
 
     @staticmethod
     def _normalize_numbers(updates, keys):
-        """Normalize whole-number values from HA selectors."""
-
         for key in keys:
             if key not in updates:
                 continue
@@ -137,6 +153,42 @@ class SteamOpenDisplayOptionsFlow(OptionsFlowWithReload):
 
             updates[key] = int(value)
 
+    @staticmethod
+    def _uses_artwork(values):
+        return (
+            values[C.CONF_SCREEN_LAYOUT]
+            != ScreenLayout.ACHIEVEMENTS.value
+        )
+
+    @staticmethod
+    def _uses_logo(values):
+        layout = values[C.CONF_SCREEN_LAYOUT]
+
+        return (
+            layout == ScreenLayout.ACHIEVEMENTS.value
+            or (
+                layout == ScreenLayout.CLASSIC.value
+                and values[C.CONF_LOGO_ENABLED]
+            )
+        )
+
+    def _requires_api_key(self, values):
+        if not values[C.CONF_ARTWORK_ENABLED]:
+            return False
+
+        return (
+            (
+                self._uses_artwork(values)
+                and values[C.CONF_ARTWORK_PROVIDER]
+                == ArtworkProvider.STEAMGRIDDB.value
+            )
+            or (
+                self._uses_logo(values)
+                and values[C.CONF_LOGO_PROVIDER]
+                == ArtworkProvider.STEAMGRIDDB.value
+            )
+        )
+
     async def async_step_init(
         self,
         user_input=None,
@@ -145,6 +197,7 @@ class SteamOpenDisplayOptionsFlow(OptionsFlowWithReload):
             step_id="init",
             menu_options=[
                 "provider",
+                "steamgriddb",
                 "output",
                 "artwork",
                 "achievements",
@@ -155,46 +208,37 @@ class SteamOpenDisplayOptionsFlow(OptionsFlowWithReload):
         self,
         user_input=None,
     ) -> ConfigFlowResult:
-        """Select the artwork provider."""
-
         values = self._values
         errors = {}
 
         if user_input is not None:
             updates = dict(user_input)
+            values = {**values, **updates}
 
-            provider = updates.get(
-                C.CONF_ARTWORK_PROVIDER
-            )
+            try:
+                layout = ScreenLayout(
+                    values[C.CONF_SCREEN_LAYOUT]
+                )
 
-            enabled = updates.get(
-                C.CONF_ARTWORK_ENABLED,
-                False,
-            )
+                if type(values[C.CONF_ARTWORK_ENABLED]) is not bool:
+                    raise ValueError("Invalid enabled setting")
 
-            if provider not in (
-                ArtworkProvider.STEAM.value,
-                ArtworkProvider.STEAMGRIDDB.value,
-            ):
+            except (ValueError, TypeError, KeyError):
                 errors["base"] = "invalid_settings"
 
-            elif (
-                enabled
-                and provider == ArtworkProvider.STEAMGRIDDB
-            ):
+            else:
                 self._provider_updates = updates
 
-                return await self.async_step_steamgriddb()
+                if not values[C.CONF_ARTWORK_ENABLED]:
+                    try:
+                        self._validate(updates)
+                    except (ValueError, TypeError, KeyError):
+                        errors["base"] = "invalid_settings"
+                    else:
+                        return self._save(updates)
 
-            else:
-                try:
-                    self._validate(updates)
-                except (ValueError, TypeError, KeyError):
-                    errors["base"] = "invalid_settings"
                 else:
-                    return self._save(updates)
-
-            values = {**values, **updates}
+                    return await self.async_step_sources()
 
         return self._show(
             "provider",
@@ -204,36 +248,30 @@ class SteamOpenDisplayOptionsFlow(OptionsFlowWithReload):
                     values,
                 ),
                 self._select(
-                    C.CONF_ARTWORK_PROVIDER,
+                    C.CONF_SCREEN_LAYOUT,
                     values,
-                    [
-                        item.value
-                        for item in ArtworkProvider
-                    ],
+                    [item.value for item in ScreenLayout],
                 ),
             ],
             errors,
         )
 
-    async def async_step_steamgriddb(
+    async def async_step_sources(
         self,
         user_input=None,
     ) -> ConfigFlowResult:
-        """Configure SteamGridDB credentials."""
-
-        values = self._values
-        errors = {}
-
         pending = getattr(
             self,
             "_provider_updates",
-            {
-                C.CONF_ARTWORK_PROVIDER:
-                    ArtworkProvider.STEAMGRIDDB.value,
-                C.CONF_ARTWORK_ENABLED:
-                    values[C.CONF_ARTWORK_ENABLED],
-            },
+            {},
         )
+
+        values = {
+            **self._values,
+            **pending,
+        }
+
+        errors = {}
 
         if user_input is not None:
             updates = {
@@ -241,42 +279,144 @@ class SteamOpenDisplayOptionsFlow(OptionsFlowWithReload):
                 **user_input,
             }
 
-            key = updates.get(
+            values = {
+                **values,
+                **updates,
+            }
+
+            if (
+                self._requires_api_key(values)
+                and not values[C.CONF_STEAMGRIDDB_API_KEY]
+            ):
+                self._provider_updates = updates
+                return await self.async_step_steamgriddb()
+
+            try:
+                self._validate(updates)
+
+            except (ValueError, TypeError, KeyError):
+                errors["base"] = "invalid_settings"
+
+            else:
+                return self._save(updates)
+
+        fields = []
+        providers = [
+            item.value for item in ArtworkProvider
+        ]
+
+        if self._uses_artwork(values):
+            fields.append(
+                self._select(
+                    C.CONF_ARTWORK_PROVIDER,
+                    values,
+                    providers,
+                )
+            )
+
+        layout = values[C.CONF_SCREEN_LAYOUT]
+
+        if layout == ScreenLayout.CLASSIC.value:
+            fields.append(
+                self._boolean(
+                    C.CONF_LOGO_ENABLED,
+                    values,
+                )
+            )
+
+        if layout in (
+            ScreenLayout.CLASSIC.value,
+            ScreenLayout.ACHIEVEMENTS.value,
+        ):
+            fields.append(
+                self._select(
+                    C.CONF_LOGO_PROVIDER,
+                    values,
+                    providers,
+                )
+            )
+
+        return self._show(
+            "sources",
+            fields,
+            errors,
+        )
+
+    async def async_step_steamgriddb(
+        self,
+        user_input=None,
+    ) -> ConfigFlowResult:
+        pending = getattr(
+            self,
+            "_provider_updates",
+            {},
+        )
+
+        values = {
+            **self._values,
+            **pending,
+        }
+
+        errors = {}
+
+        if user_input is not None:
+            remove_key = user_input.get(
+                "remove_api_key",
+                False,
+            )
+
+            key = user_input.get(
                 C.CONF_STEAMGRIDDB_API_KEY,
                 "",
             )
 
-            if isinstance(key, str):
+            if not isinstance(key, str):
+                errors[C.CONF_STEAMGRIDDB_API_KEY] = (
+                    "invalid_api_key"
+                )
+
+            else:
                 key = key.strip()
 
-            # An empty field retains the stored key.
-            # Never send the existing secret to the frontend.
-            if not key:
-                key = values[C.CONF_STEAMGRIDDB_API_KEY]
+                if remove_key:
+                    key = ""
+                elif not key:
+                    key = values[C.CONF_STEAMGRIDDB_API_KEY]
 
-            updates[C.CONF_STEAMGRIDDB_API_KEY] = key
+                updates = {
+                    **pending,
+                    C.CONF_STEAMGRIDDB_API_KEY: key,
+                }
 
-            if not key:
-                errors[C.CONF_STEAMGRIDDB_API_KEY] = (
-                    "api_key_required"
-                )
-            else:
-                try:
-                    self._validate(updates)
-                except (ValueError, TypeError, KeyError):
-                    errors["base"] = "invalid_settings"
+                combined = {
+                    **values,
+                    **updates,
+                }
 
-            if not errors:
-                error = await validate_credentials(
-                    async_get_clientsession(self.hass),
-                    key,
-                )
+                if self._requires_api_key(combined) and not key:
+                    errors[C.CONF_STEAMGRIDDB_API_KEY] = (
+                        "api_key_required"
+                    )
 
-                if error:
-                    errors[C.CONF_STEAMGRIDDB_API_KEY] = error
+                if not errors:
+                    try:
+                        self._validate(updates)
+                    except (ValueError, TypeError, KeyError):
+                        errors["base"] = "invalid_settings"
 
-            if not errors:
-                return self._save(updates)
+                if not errors and key:
+                    error = await validate_credentials(
+                        async_get_clientsession(self.hass),
+                        key,
+                    )
+
+                    if error:
+                        errors[C.CONF_STEAMGRIDDB_API_KEY] = (
+                            error
+                        )
+
+                if not errors:
+                    return self._save(updates)
 
         return self._show(
             "steamgriddb",
@@ -291,6 +431,13 @@ class SteamOpenDisplayOptionsFlow(OptionsFlowWithReload):
                             type=selector.TextSelectorType.PASSWORD,
                         )
                     ),
+                ),
+                (
+                    probatio.Optional(
+                        "remove_api_key",
+                        default=False,
+                    ),
+                    selector.BooleanSelector(),
                 ),
             ],
             errors,
@@ -319,35 +466,44 @@ class SteamOpenDisplayOptionsFlow(OptionsFlowWithReload):
                 self._validate(updates)
 
             except (ValueError, TypeError, KeyError):
-                errors["base"] = "invalid_output_settings"
+                errors["base"] = "invalid_settings"
 
             else:
                 return self._save(updates)
 
             values = {**values, **updates}
 
-        return self._show(
-            "output",
-            [
-                self._number(
-                    C.CONF_OUTPUT_WIDTH,
-                    values,
-                    1,
-                    MAX_OUTPUT_DIMENSION,
-                    unit="px",
-                ),
-                self._number(
-                    C.CONF_OUTPUT_HEIGHT,
-                    values,
-                    1,
-                    MAX_OUTPUT_DIMENSION,
-                    unit="px",
-                ),
-                self._select(
-                    C.CONF_COLOR_PROFILE,
-                    values,
-                    [profile.value for profile in ColorProfile],
-                ),
+        minimum = (
+            1
+            if values[C.CONF_SCREEN_LAYOUT]
+            == ScreenLayout.CLASSIC.value
+            else 32
+        )
+
+        fields = [
+            self._number(
+                C.CONF_OUTPUT_WIDTH,
+                values,
+                minimum,
+                MAX_OUTPUT_DIMENSION,
+                unit="px",
+            ),
+            self._number(
+                C.CONF_OUTPUT_HEIGHT,
+                values,
+                minimum,
+                MAX_OUTPUT_DIMENSION,
+                unit="px",
+            ),
+            self._select(
+                C.CONF_COLOR_PROFILE,
+                values,
+                [item.value for item in ColorProfile],
+            ),
+        ]
+
+        if self._uses_artwork(values):
+            fields.extend([
                 self._boolean(
                     C.CONF_DIFFUSION_ENABLED,
                     values,
@@ -360,7 +516,11 @@ class SteamOpenDisplayOptionsFlow(OptionsFlowWithReload):
                     slider=True,
                     unit="%",
                 ),
-            ],
+            ])
+
+        return self._show(
+            "output",
+            fields,
             errors,
         )
 
@@ -378,7 +538,6 @@ class SteamOpenDisplayOptionsFlow(OptionsFlowWithReload):
                 self._normalize_numbers(
                     updates,
                     (
-                        C.CONF_LOGO_WIDTH,
                         C.CONF_BRIGHTNESS,
                         C.CONF_CONTRAST,
                         C.CONF_SATURATION,
@@ -395,100 +554,109 @@ class SteamOpenDisplayOptionsFlow(OptionsFlowWithReload):
 
             values = {**values, **updates}
 
-        fields = [
-                self._select(
-                    C.CONF_ARTWORK_FORMAT,
-                    values,
-                    [item.value for item in ArtworkFormat],
-                ),
+        layout = ScreenLayout(
+            values[C.CONF_SCREEN_LAYOUT]
+        )
+
+        has_key = bool(
+            values[C.CONF_STEAMGRIDDB_API_KEY]
+        )
+
+        grid_artwork = (
+            self._uses_artwork(values)
+            and (
+                has_key
+                or values[C.CONF_ARTWORK_PROVIDER]
+                == ArtworkProvider.STEAMGRIDDB.value
+            )
+        )
+
+        grid_logo = (
+            self._uses_logo(values)
+            and (
+                has_key
+                or values[C.CONF_LOGO_PROVIDER]
+                == ArtworkProvider.STEAMGRIDDB.value
+            )
+        )
+
+        fields = []
+
+        if grid_artwork:
+            styles = [
+                style for style in ARTWORK_STYLES
+                if (
+                    layout == ScreenLayout.CLASSIC
+                    or style != "no_logo"
+                )
+            ]
+
+            values[C.CONF_ARTWORK_STYLES] = [
+                style
+                for style in values[C.CONF_ARTWORK_STYLES]
+                if style in styles
+            ]
+
+            fields.append(
                 self._select(
                     C.CONF_ARTWORK_STYLES,
                     values,
-                    ARTWORK_STYLES,
+                    styles,
                     multiple=True,
-                ),
-                self._boolean(
-                    C.CONF_LOGO_ENABLED,
-                    values,
-                ),
+                )
+            )
+
+        if grid_logo:
+            fields.append(
                 self._select(
                     C.CONF_LOGO_STYLE,
                     values,
                     LOGO_STYLES,
-                ),
-                self._select(
-                    C.CONF_LOGO_POSITION,
-                    values,
-                    [item.value for item in LogoPosition],
-                ),
-                self._number(
-                    C.CONF_LOGO_WIDTH,
-                    values,
-                    1,
-                    100,
-                    slider=True,
-                    unit="%",
-                ),
+                )
+            )
+
+        if (
+            layout == ScreenLayout.CLASSIC
+            and self._uses_logo(values)
+        ):
+            fields.append(
                 self._boolean(
                     C.CONF_LOGO_SHADOW,
                     values,
-                ),
-                self._number(
-                    C.CONF_BRIGHTNESS,
-                    values,
-                    0,
-                    300,
-                    slider=True,
-                    unit="%",
-                ),
-                self._number(
-                    C.CONF_CONTRAST,
-                    values,
-                    0,
-                    300,
-                    slider=True,
-                    unit="%",
-                ),
-                self._number(
-                    C.CONF_SATURATION,
-                    values,
-                    0,
-                    300,
-                    slider=True,
-                    unit="%",
-                ),
-                self._boolean(
-                    C.CONF_ALLOW_NSFW,
-                    values,
-                ),
-                self._boolean(
-                    C.CONF_ALLOW_HUMOR,
-                    values,
-                ),
-                self._boolean(
-                    C.CONF_ALLOW_EPILEPSY,
-                    values,
-                ),
-        ]
+                )
+            )
 
-        if (
-            values[C.CONF_ARTWORK_PROVIDER]
-            == ArtworkProvider.STEAM.value
-        ):
-            steamgriddb_only = {
-                C.CONF_ARTWORK_FORMAT,
-                C.CONF_ARTWORK_STYLES,
-                C.CONF_LOGO_STYLE,
+        if self._uses_artwork(values):
+            for key in (
+                C.CONF_BRIGHTNESS,
+                C.CONF_CONTRAST,
+                C.CONF_SATURATION,
+            ):
+                fields.append(
+                    self._number(
+                        key,
+                        values,
+                        0,
+                        300,
+                        slider=True,
+                        unit="%",
+                    )
+                )
+
+        if grid_artwork or grid_logo:
+            for key in (
                 C.CONF_ALLOW_NSFW,
                 C.CONF_ALLOW_HUMOR,
                 C.CONF_ALLOW_EPILEPSY,
-            }
+            ):
+                fields.append(
+                    self._boolean(key, values)
+                )
 
-            fields = [
-                field
-                for field in fields
-                if field[0].schema not in steamgriddb_only
-            ]
+        if not fields:
+            return self.async_abort(
+                reason="no_artwork_settings"
+            )
 
         return self._show(
             "artwork",
@@ -507,18 +675,19 @@ class SteamOpenDisplayOptionsFlow(OptionsFlowWithReload):
             updates = dict(user_input)
 
             try:
-                interval = int(
-                    updates[
-                        C.CONF_ACHIEVEMENT_REFRESH_INTERVAL
-                    ]
-                )
+                raw = updates[
+                    C.CONF_ACHIEVEMENT_REFRESH_INTERVAL
+                ]
 
-                if interval not in C.ACHIEVEMENT_REFRESH_INTERVALS:
+                if str(raw) not in {
+                    str(value)
+                    for value in C.ACHIEVEMENT_REFRESH_INTERVALS
+                }:
                     raise ValueError("Invalid interval")
 
                 updates[
                     C.CONF_ACHIEVEMENT_REFRESH_INTERVAL
-                ] = interval
+                ] = int(raw)
 
             except (ValueError, TypeError, KeyError):
                 errors[
@@ -527,15 +696,7 @@ class SteamOpenDisplayOptionsFlow(OptionsFlowWithReload):
 
             if not errors:
                 try:
-                    self._normalize_numbers(
-                        updates,
-                        (
-                            C.CONF_ACHIEVEMENT_OVERLAY_WIDTH,
-                        ),
-                    )
-
                     self._validate(updates)
-
                 except (ValueError, TypeError, KeyError):
                     errors["base"] = "invalid_settings"
 
@@ -548,29 +709,32 @@ class SteamOpenDisplayOptionsFlow(OptionsFlowWithReload):
             values[C.CONF_ACHIEVEMENT_REFRESH_INTERVAL]
         )
 
-        return self._show(
-            "achievements",
-            [
+        fields = []
+
+        if (
+            values[C.CONF_SCREEN_LAYOUT]
+            != ScreenLayout.ACHIEVEMENTS.value
+        ):
+            fields.append(
                 self._boolean(
                     C.CONF_ACHIEVEMENT_OVERLAY_ENABLED,
                     values,
-                ),
-                self._number(
-                    C.CONF_ACHIEVEMENT_OVERLAY_WIDTH,
-                    values,
-                    1,
-                    100,
-                    slider=True,
-                    unit="%",
-                ),
-                self._select(
-                    C.CONF_ACHIEVEMENT_REFRESH_INTERVAL,
-                    values,
-                    [
-                        str(value)
-                        for value in C.ACHIEVEMENT_REFRESH_INTERVALS
-                    ],
-                ),
-            ],
+                )
+            )
+
+        fields.append(
+            self._select(
+                C.CONF_ACHIEVEMENT_REFRESH_INTERVAL,
+                values,
+                [
+                    str(value)
+                    for value in C.ACHIEVEMENT_REFRESH_INTERVALS
+                ],
+            )
+        )
+
+        return self._show(
+            "achievements",
+            fields,
             errors,
         )

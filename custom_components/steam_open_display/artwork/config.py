@@ -15,6 +15,7 @@ from .profiles import (
 )
 from .renderer import DiffusionSettings
 from .provider import ArtworkProvider
+from .layouts import ScreenLayout
 from .selection import SelectionSettings
 from .settings import ArtworkSettings
 from .steamgriddb import ArtworkFormat, ContentFilters
@@ -96,6 +97,22 @@ def parse_artwork_options(
         values[C.CONF_ARTWORK_PROVIDER]
     )
 
+    layout = ScreenLayout(values[C.CONF_SCREEN_LAYOUT])
+
+    logo_provider = ArtworkProvider(
+        values.get(C.CONF_LOGO_PROVIDER, provider)
+    )
+
+    uses_artwork = layout != ScreenLayout.ACHIEVEMENTS
+
+    uses_logo = (
+        layout == ScreenLayout.ACHIEVEMENTS
+        or (
+            layout == ScreenLayout.CLASSIC
+            and _boolean(values, C.CONF_LOGO_ENABLED)
+        )
+    )
+
     api_key = values[C.CONF_STEAMGRIDDB_API_KEY]
 
     if not isinstance(api_key, str):
@@ -105,7 +122,16 @@ def parse_artwork_options(
 
     if (
         enabled
-        and provider == ArtworkProvider.STEAMGRIDDB
+        and (
+            (
+                uses_artwork
+                and provider == ArtworkProvider.STEAMGRIDDB
+            )
+            or (
+                uses_logo
+                and logo_provider == ArtworkProvider.STEAMGRIDDB
+            )
+        )
         and not api_key
     ):
         raise ValueError("SteamGridDB API key required")
@@ -123,6 +149,12 @@ def parse_artwork_options(
         1,
         MAX_OUTPUT_DIMENSION,
     )
+
+    if (
+        layout != ScreenLayout.CLASSIC
+        and min(width, height) < 32
+    ):
+        raise ValueError("Card dimensions must be at least 32 pixels")
 
     if width * height > MAX_OUTPUT_PIXELS:
         raise ValueError("Output resolution too large")
@@ -164,9 +196,7 @@ def parse_artwork_options(
         raise ValueError("Invalid logo style")
 
     selection = SelectionSettings(
-        artwork_format=ArtworkFormat(
-            values[C.CONF_ARTWORK_FORMAT]
-        ),
+        artwork_format=ArtworkFormat.AUTOMATIC,
         artwork_styles=artwork_styles,
         logo_enabled=_boolean(
             values,
@@ -192,14 +222,8 @@ def parse_artwork_options(
     render = RenderSettings(
         width=width,
         height=height,
-        logo_position=LogoPosition(
-            values[C.CONF_LOGO_POSITION]
-        ),
-        logo_width=_percentage(
-            values,
-            C.CONF_LOGO_WIDTH,
-            1,
-        ),
+        logo_position=LogoPosition.TOP_CENTER,
+        logo_width=0.65,
         logo_shadow=_boolean(
             values,
             C.CONF_LOGO_SHADOW,
@@ -241,11 +265,7 @@ def parse_artwork_options(
             values,
             C.CONF_ACHIEVEMENT_OVERLAY_ENABLED,
         ),
-        width=_percentage(
-            values,
-            C.CONF_ACHIEVEMENT_OVERLAY_WIDTH,
-            1,
-        ),
+        width=0.55,
         palette=get_overlay_palette(profile),
     )
 
@@ -255,6 +275,10 @@ def parse_artwork_options(
         color_profile=profile,
         settings=ArtworkSettings(
             provider=provider,
+            logo_provider=logo_provider,
+            layout=layout,
+            color_profile=profile,
+            fallback_available=bool(api_key),
             selection=selection,
             render=render,
             diffusion=diffusion,

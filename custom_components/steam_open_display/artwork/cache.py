@@ -83,6 +83,11 @@ class CachedArtwork:
 
     achievements_unlocked: int | None = None
     achievements_total: int | None = None
+    logo_selection_key: str = ""
+    background_provider: str | None = None
+    logo_provider: str | None = None
+    embedded_logo: bool = False
+    game_name: str | None = None
 
 
 class ArtworkCache:
@@ -177,6 +182,11 @@ class ArtworkCache:
                 current=assets["current"],
                 background_id=metadata.get("background_id"),
                 logo_id=metadata.get("logo_id"),
+                logo_selection_key=metadata.get("logo_selection_key", ""),
+                background_provider=metadata.get("background_provider", None),
+                logo_provider=metadata.get("logo_provider", None),
+                embedded_logo=metadata.get("embedded_logo", False),
+                game_name=metadata.get("game_name", None),
                 achievements_unlocked=metadata.get(
                     "achievements_unlocked"
                 ),
@@ -244,6 +254,11 @@ class ArtworkCache:
             "composition_key": artwork.composition_key,
             "background_id": artwork.background_id,
             "logo_id": artwork.logo_id,
+            "logo_selection_key": artwork.logo_selection_key,
+            "background_provider": artwork.background_provider,
+            "logo_provider": artwork.logo_provider,
+            "embedded_logo": artwork.embedded_logo,
+            "game_name": artwork.game_name,
             "achievements_unlocked": artwork.achievements_unlocked,
             "achievements_total": artwork.achievements_total,
             "hashes": hashes,

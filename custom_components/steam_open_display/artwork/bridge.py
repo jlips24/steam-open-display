@@ -76,10 +76,7 @@ class ArtworkBridge:
         presence = self._steam.state
         metadata = self._steam.metadata.state
 
-        if (
-            not presence.available
-            or not presence.app_id
-        ):
+        if not presence.available or not presence.app_id:
             self._artwork.set_game(None)
             return
 
@@ -87,13 +84,16 @@ class ArtworkBridge:
 
         unlocked = None
         total = None
+        game_name = None
 
         if metadata.app_id == app_id:
             unlocked = metadata.achievements_unlocked
             total = metadata.achievements_total
+            game_name = metadata.name
 
         self._artwork.set_game(
             app_id,
             unlocked,
             total,
+            game_name,
         )

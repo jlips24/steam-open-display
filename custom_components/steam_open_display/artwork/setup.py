@@ -14,7 +14,7 @@ from .manager import ArtworkManager
 from .service import ArtworkService
 from .steamgriddb import SteamGridDBClient
 from .steam_cdn import SteamCDNClient
-from .provider import ArtworkProvider
+from .assets import AssetResolver
 from .storage import resolve_storage
 
 
@@ -37,16 +37,22 @@ def configure_artwork(
         entry.entry_id,
     )
 
-    if config.settings.provider == ArtworkProvider.STEAM:
-        client = SteamCDNClient()
-    else:
-        client = SteamGridDBClient(
+    steamgriddb = (
+        SteamGridDBClient(
             async_get_clientsession(hass),
             config.api_key,
         )
+        if config.api_key
+        else None
+    )
+
+    resolver = AssetResolver(
+        SteamCDNClient(),
+        steamgriddb,
+    )
 
     service = ArtworkService(
-        client,
+        resolver,
         hass.async_add_executor_job,
     )
 
